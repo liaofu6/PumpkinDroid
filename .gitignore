@@ -1,0 +1,12 @@
+.gradle/
+build/
+local.properties
+.toolchain/
+.kotlin/
+*.iml
+.idea/
+.DS_Store
+
+# 仓库里只保留最新一次构建的安装包
+PumpkinDroid-0.*-debug.apk
+!PumpkinDroid-0.4.0-debug.apk

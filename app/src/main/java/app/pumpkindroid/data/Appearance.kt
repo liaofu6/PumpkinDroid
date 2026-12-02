@@ -1,0 +1,136 @@
+package app.pumpkindroid.data
+
+import android.content.Context
+import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+enum class ThemeMode(val label: String) {
+    System("跟随系统"),
+    Light("浅色"),
+    Dark("深色"),
+}
+
+data class AccentPreset(val id: String, val label: String, val color: Color)
+
+object Accents {
+    val all = listOf(
+        AccentPreset("orange", "南瓜橙", Color(0xFFF97316)),
+        AccentPreset("amber", "琥珀黄", Color(0xFFF59E0B)),
+        AccentPreset("red", "番茄红", Color(0xFFEF4444)),
+        AccentPreset("pink", "莓果粉", Color(0xFFEC4899)),
+        AccentPreset("purple", "葡萄紫", Color(0xFFA855F7)),
+        AccentPreset("blue", "晴空蓝", Color(0xFF3B82F6)),
+        AccentPreset("cyan", "湖水青", Color(0xFF06B6D4)),
+        AccentPreset("green", "草地绿", Color(0xFF22C55E)),
+        AccentPreset("lime", "青柠绿", Color(0xFF84CC16)),
+    )
+
+    fun byId(id: String): AccentPreset = all.firstOrNull { it.id == id } ?: all.first()
+}
+
+/** Flat background palettes. Each one defines both a light and a dark variant. */
+data class BackgroundPreset(
+    val id: String,
+    val label: String,
+    val lightBackground: Color,
+    val lightSurface: Color,
+    val lightVariant: Color,
+    val darkBackground: Color,
+    val darkSurface: Color,
+    val darkVariant: Color,
+)
+
+object Backgrounds {
+    val all = listOf(
+        BackgroundPreset(
+            "warm", "暖白",
+            Color(0xFFFFF8F2), Color(0xFFFFFCF9), Color(0xFFF2E5D9),
+            Color(0xFF12100E), Color(0xFF1A1714), Color(0xFF27211B),
+        ),
+        BackgroundPreset(
+            "white", "纯白",
+            Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0xFFF1F2F4),
+            Color(0xFF0E0E0E), Color(0xFF171717), Color(0xFF252525),
+        ),
+        BackgroundPreset(
+            "gray", "浅灰",
+            Color(0xFFF3F4F6), Color(0xFFFFFFFF), Color(0xFFE7E9EC),
+            Color(0xFF14161A), Color(0xFF1C1F24), Color(0xFF282C33),
+        ),
+        BackgroundPreset(
+            "sand", "米黄",
+            Color(0xFFFDF6EC), Color(0xFFFFFCF7), Color(0xFFF3E7D6),
+            Color(0xFF15120E), Color(0xFF1D1915), Color(0xFF2B251E),
+        ),
+        BackgroundPreset(
+            "mint", "薄荷",
+            Color(0xFFF0FDF4), Color(0xFFF8FEFB), Color(0xFFE0F2E6),
+            Color(0xFF0C1711), Color(0xFF14211A), Color(0xFF203026),
+        ),
+        BackgroundPreset(
+            "sky", "淡蓝",
+            Color(0xFFEFF6FF), Color(0xFFF9FBFF), Color(0xFFE0EAF8),
+            Color(0xFF0B1220), Color(0xFF131B2B), Color(0xFF1E2A41),
+        ),
+        BackgroundPreset(
+            "rose", "浅粉",
+            Color(0xFFFFF5F6), Color(0xFFFFFBFB), Color(0xFFF7E3E6),
+            Color(0xFF1A0F12), Color(0xFF221418), Color(0xFF312027),
+        ),
+        BackgroundPreset(
+            "black", "黑白",
+            Color(0xFFF7F7F7), Color(0xFFFFFFFF), Color(0xFFE9E9E9),
+            Color(0xFF000000), Color(0xFF0A0A0A), Color(0xFF181818),
+        ),
+    )
+
+    fun byId(id: String): BackgroundPreset = all.firstOrNull { it.id == id } ?: all.first()
+}
+
+data class Appearance(
+    val accentId: String = Accents.all.first().id,
+    val backgroundId: String = Backgrounds.all.first().id,
+    val themeMode: ThemeMode = ThemeMode.System,
+) {
+    val accent: AccentPreset get() = Accents.byId(accentId)
+    val background: BackgroundPreset get() = Backgrounds.byId(backgroundId)
+}
+
+class AppearanceManager(context: Context) {
+
+    private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<Appearance> = _state.asStateFlow()
+
+    fun setAccent(id: String) {
+        prefs.edit().putString(KEY_ACCENT, id).apply()
+        _state.update { it.copy(accentId = id) }
+    }
+
+    fun setBackground(id: String) {
+        prefs.edit().putString(KEY_BACKGROUND, id).apply()
+        _state.update { it.copy(backgroundId = id) }
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_MODE, mode.name).apply()
+        _state.update { it.copy(themeMode = mode) }
+    }
+
+    private fun load(): Appearance = Appearance(
+        accentId = prefs.getString(KEY_ACCENT, null) ?: Accents.all.first().id,
+        backgroundId = prefs.getString(KEY_BACKGROUND, null) ?: Backgrounds.all.first().id,
+        themeMode = runCatching {
+            ThemeMode.valueOf(prefs.getString(KEY_MODE, ThemeMode.System.name)!!)
+        }.getOrDefault(ThemeMode.System),
+    )
+
+    private companion object {
+        const val KEY_ACCENT = "accent"
+        const val KEY_BACKGROUND = "background"
+        const val KEY_MODE = "theme_mode"
+    }
+}
