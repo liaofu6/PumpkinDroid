@@ -3,12 +3,14 @@
 在 Android 手机上开 Minecraft 服务端的启动器。支持 Rust 编写的 [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) 引擎，也可以下载官方 Java 原版服务端在手机本地运行。
 
 > 作者：liaofu6 · 本项目与 Mojang、Pumpkin 官方无关联，请自行遵守 Minecraft EULA。
+>
+> **Java 原版状态：适配中。** 目前部分机型/系统上仍可能无法启动，相关实现后续还会继续调整，建议优先使用 Pumpkin 引擎。
 
 ## 功能
 
 - **两种服务端引擎**
   - Pumpkin（Rust）：从 GitHub Releases 获取最新稳定版 Android 构建，轻量、省内存
-  - Java 原版：自动安装 OpenJDK 21 运行时，从 Mojang 官方清单下载 server.jar
+  - Java 原版：自动安装 OpenJDK 21 运行时，从 Mojang 官方清单下载 server.jar（仍在适配中，见「已知问题」）
 - **服务器管理**：创建、启动、停止、重启、删除，参数随时编辑；同一时间只运行一个服务器
 - **控制台**：实时日志、命令输入、快捷命令（list / save-all / whitelist 等）
 - **运行状态**：在线人数、版本、内存占用、运行时长，3 秒一次状态 ping
@@ -23,6 +25,12 @@
 3. 打开应用 →「引擎」页下载引擎 →「服务器」页新建并启动
 
 系统要求：Android 8.0（API 26）及以上，**arm64 设备**（Pumpkin 官方只发布 arm64 构建，Java 运行时同样使用 aarch64 包）。
+
+## 已知问题
+
+- **Java 原版服务端仍在适配中**：目前实机测试仍有启动失败的情况，不同机型/系统版本表现可能不一致。安装 JRE 后的自检结果会显示在「引擎」页，失败时可以把 `java -version` 的原始报错反馈到 Issues。相关实现后续版本还会改动，暂不保证可用。
+- Pumpkin 引擎只支持 arm64 设备。
+- 同一时间只允许运行一个服务器。
 
 ## 使用提示
 
@@ -64,7 +72,7 @@ app/src/main/java/app/pumpkindroid/
 
 - 移除基岩版互通功能及相关配置项
 - 移除 Canary / Nightly 体验版通道，只保留稳定版
-- 修复 Java 原版服务端无法在手机上运行的问题：
+- 修复 Java 原版服务端无法在手机上运行的问题（**仍在适配中**，部分机型可能仍无法启动）：
   - 递归解析并安装 OpenJDK 全部依赖
   - 正确设置 `JAVA_HOME` 与 `LD_LIBRARY_PATH`
   - 安装后执行 `java -version` 自检，失败时在界面显示原始报错
