@@ -9,3 +9,7 @@ local.properties
 
 # 安装包只放在 Releases，不进仓库
 PumpkinDroid-*-debug.apk
+
+# 临时发布脚本
+_*.ps1
+_notes.txt

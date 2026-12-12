@@ -1,5 +1,8 @@
 package app.pumpkindroid.ui
 
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pumpkindroid.data.AccentPreset
@@ -62,7 +66,34 @@ fun SettingsScreen(
     onCheckUpdate: () -> Unit,
     onDownloadUpdate: () -> Unit,
     onCustomBackground: (Int?) -> Unit,
+    onBackgroundImage: (String?) -> Unit,
+    onBackgroundVideo: (String?) -> Unit,
+    onScrim: (Float) -> Unit,
+    onClearBackdrop: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            onBackgroundImage(uri.toString())
+        }
+    }
+    val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            onBackgroundVideo(uri.toString())
+        }
+    }
     var showCustom by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -152,6 +183,52 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
+            }
+        }
+
+        item {
+            SectionCard {
+                Text("背景图片 / 视频", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "从手机里选一张图或一段视频铺满整个界面，视频静音循环播放；上方遮罩会自动压暗，保证文字看得清",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { imagePicker.launch(arrayOf("image/*")) }) { Text("选择图片") }
+                    OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }) { Text("选择视频") }
+                }
+                val usingImage = appearance.backgroundImage != null
+                val usingVideo = appearance.backgroundVideo != null
+                if (usingImage || usingVideo) {
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            if (usingImage) "当前使用背景图片" else "当前使用背景视频",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onClearBackdrop) { Text("清除") }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "遮罩浓度 ${(appearance.scrimAlpha * 100).toInt()}%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Slider(
+                    value = appearance.scrimAlpha,
+                    onValueChange = onScrim,
+                    valueRange = 0f..0.95f,
+                )
+                Text(
+                    "调高更清楚、调低更能看到背景；看不清文字就往右拉。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 

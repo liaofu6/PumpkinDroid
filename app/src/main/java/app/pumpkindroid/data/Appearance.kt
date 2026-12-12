@@ -96,9 +96,16 @@ data class Appearance(
     val themeMode: ThemeMode = ThemeMode.System,
     /** 用户自选的背景色（ARGB），为空时使用预设背景。 */
     val customBackground: Int? = null,
+    /** 自定义背景图片（content:// 或 file://），与视频互斥。 */
+    val backgroundImage: String? = null,
+    /** 自定义背景视频，与图片互斥。 */
+    val backgroundVideo: String? = null,
+    /** 背景媒体上方的遮罩浓度，越高文字越清楚。 */
+    val scrimAlpha: Float = 0.55f,
 ) {
     val accent: AccentPreset get() = Accents.byId(accentId)
     val background: BackgroundPreset get() = Backgrounds.byId(backgroundId)
+    val hasBackdrop: Boolean get() = backgroundImage != null || backgroundVideo != null
 }
 
 class AppearanceManager(context: Context) {
@@ -125,6 +132,33 @@ class AppearanceManager(context: Context) {
         _state.update { it.copy(customBackground = argb) }
     }
 
+    fun setBackgroundImage(uri: String?) {
+        prefs.edit()
+            .apply { if (uri == null) remove(KEY_IMAGE) else putString(KEY_IMAGE, uri) }
+            .remove(KEY_VIDEO)
+            .apply()
+        _state.update { it.copy(backgroundImage = uri, backgroundVideo = null) }
+    }
+
+    fun setBackgroundVideo(uri: String?) {
+        prefs.edit()
+            .apply { if (uri == null) remove(KEY_VIDEO) else putString(KEY_VIDEO, uri) }
+            .remove(KEY_IMAGE)
+            .apply()
+        _state.update { it.copy(backgroundVideo = uri, backgroundImage = null) }
+    }
+
+    fun setScrimAlpha(value: Float) {
+        val clamped = value.coerceIn(0f, 0.95f)
+        prefs.edit().putFloat(KEY_SCRIM, clamped).apply()
+        _state.update { it.copy(scrimAlpha = clamped) }
+    }
+
+    fun clearBackdrop() {
+        prefs.edit().remove(KEY_IMAGE).remove(KEY_VIDEO).apply()
+        _state.update { it.copy(backgroundImage = null, backgroundVideo = null) }
+    }
+
     fun setThemeMode(mode: ThemeMode) {
         prefs.edit().putString(KEY_MODE, mode.name).apply()
         _state.update { it.copy(themeMode = mode) }
@@ -137,6 +171,9 @@ class AppearanceManager(context: Context) {
             ThemeMode.valueOf(prefs.getString(KEY_MODE, ThemeMode.System.name)!!)
         }.getOrDefault(ThemeMode.System),
         customBackground = prefs.getInt(KEY_CUSTOM, 0).takeIf { it != 0 },
+        backgroundImage = prefs.getString(KEY_IMAGE, null),
+        backgroundVideo = prefs.getString(KEY_VIDEO, null),
+        scrimAlpha = prefs.getFloat(KEY_SCRIM, 0.55f),
     )
 
     private companion object {
@@ -144,5 +181,8 @@ class AppearanceManager(context: Context) {
         const val KEY_BACKGROUND = "background"
         const val KEY_MODE = "theme_mode"
         const val KEY_CUSTOM = "custom_background"
+        const val KEY_IMAGE = "background_image"
+        const val KEY_VIDEO = "background_video"
+        const val KEY_SCRIM = "scrim_alpha"
     }
 }

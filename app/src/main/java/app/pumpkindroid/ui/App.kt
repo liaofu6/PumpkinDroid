@@ -48,6 +48,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,12 +103,24 @@ fun App() {
     }
     BackHandler(enabled = openedId != null) { openedId = null }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = {
-            if (openedId == null) {
-                NavigationBar {
+    Box(Modifier.fillMaxSize()) {
+        AppBackground(
+            imageUri = appearance.backgroundImage,
+            videoUri = appearance.backgroundVideo,
+            scrimAlpha = appearance.scrimAlpha,
+            fallback = MaterialTheme.colorScheme.background,
+        )
+        CompositionLocalProvider(LocalBackdrop provides appearance.hasBackdrop) {
+            Scaffold(
+                containerColor = Color.Transparent,
+                snackbarHost = { SnackbarHost(snackbar) },
+                bottomBar = {
+                    if (openedId == null) {
+                        NavigationBar(
+                            containerColor = MaterialTheme.colorScheme.surface.copy(
+                                alpha = if (appearance.hasBackdrop) 0.92f else 1f
+                            ),
+                        ) {
                     NavigationBarItem(
                         selected = tab == 0,
                         onClick = { tab = 0 },
@@ -213,14 +227,18 @@ fun App() {
                     onCheckUpdate = { app.updates.check() },
                     onDownloadUpdate = { app.updates.download() },
                     onCustomBackground = { app.appearance.setCustomBackground(it) },
+                    onBackgroundImage = { app.appearance.setBackgroundImage(it) },
+                    onBackgroundVideo = { app.appearance.setBackgroundVideo(it) },
+                    onScrim = { app.appearance.setScrimAlpha(it) },
+                    onClearBackdrop = { app.appearance.clearBackdrop() },
                 )
             }
+        }
         }
     }
 
     if (showCreate) {
-        CreateServerDialog(
-            defaultMemoryMb = app.servers.defaultMemoryMb(),
+        CreateServerDialog(            defaultMemoryMb = app.servers.defaultMemoryMb(),
             engines = engineState.installed,
             javaState = javaState,
             onDismiss = { showCreate = false },
@@ -261,6 +279,7 @@ fun App() {
                 TextButton(onClick = { pendingDelete = null }) { Text("取消") }
             },
         )
+    }
     }
 }
 
