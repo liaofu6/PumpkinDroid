@@ -149,7 +149,7 @@ class ServerManager(
                     _notice.value = "还没有下载原版服务端 jar，请先到「引擎」页选择版本下载。"
                     return
                 }
-                LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar)
+                LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar, javaManager.libraryPath())
             }
         }
 

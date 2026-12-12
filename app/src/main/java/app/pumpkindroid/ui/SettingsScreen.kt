@@ -20,8 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -39,13 +41,17 @@ import app.pumpkindroid.data.Appearance
 import app.pumpkindroid.data.BackgroundPreset
 import app.pumpkindroid.data.Backgrounds
 import app.pumpkindroid.data.ThemeMode
+import app.pumpkindroid.update.UpdateState
 
 @Composable
 fun SettingsScreen(
     appearance: Appearance,
+    update: UpdateState,
     onAccent: (String) -> Unit,
     onBackground: (String) -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
+    onCheckUpdate: () -> Unit,
+    onDownloadUpdate: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -55,15 +61,86 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    "外观",
+                    "设置",
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "纯色平涂，不用渐变。改动即时生效并自动保存。",
+                    "软件更新与界面外观",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        item {
+            SectionCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "软件更新",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "当前版本 ${update.currentVersion.ifBlank { "未知" }}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (update.checking) {
+                        CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                    } else {
+                        OutlinedButton(onClick = onCheckUpdate, enabled = !update.downloading) {
+                            Text("检查更新")
+                        }
+                    }
+                }
+
+                if (update.available) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "发现新版本 ${update.latestVersion}",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (update.notes.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            update.notes,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 10,
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    Button(onClick = onDownloadUpdate, enabled = !update.downloading) {
+                        Text(
+                            when {
+                                update.downloading -> "下载中 ${(update.progress * 100).toInt()}%"
+                                update.assetSize > 0 -> "下载并安装（${formatSize(update.assetSize)}）"
+                                else -> "下载并安装"
+                            }
+                        )
+                    }
+                    if (update.downloading) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(
+                            progress = { update.progress },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                update.message?.let { message ->
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
         }
 

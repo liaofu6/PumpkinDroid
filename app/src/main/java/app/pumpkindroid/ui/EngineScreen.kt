@@ -28,6 +28,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pumpkindroid.engine.EngineState
@@ -48,6 +50,7 @@ fun EngineScreen(
     onDeleteJre: () -> Unit,
     onDownloadJar: (VanillaVersion) -> Unit,
     onDeleteJar: (String) -> Unit,
+    diagnostics: () -> String,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -280,6 +283,14 @@ fun EngineScreen(
                     Spacer(Modifier.height(8.dp))
                     Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
+                Spacer(Modifier.height(10.dp))
+                val clipboard = LocalClipboardManager.current
+                OutlinedButton(
+                    onClick = {
+                        val text = diagnostics().ifBlank { "还没有安装记录" }
+                        clipboard.setText(AnnotatedString(text))
+                    },
+                ) { Text("复制诊断信息") }
             }
         }
 

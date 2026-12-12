@@ -17,12 +17,14 @@
 - **保活**：前台服务 + WakeLock + Wi-Fi 高性能锁，息屏后继续运行
 - **自动重启**：崩溃后 5 分钟内最多自动拉起 3 次
 - **外观自定义**：9 种主色调、8 种纯色背景、跟随系统/浅色/深色模式，改动即时生效并持久化
+- **应用内更新**：启动时检查 GitHub 最新 Release，发现新版本可直接下载安装
 
 ## 安装
 
-1. 下载 [PumpkinDroid-0.4.0-debug.apk](https://github.com/liaofu6/PumpkinDroid/raw/main/PumpkinDroid-0.4.0-debug.apk)，或在 [Releases](https://github.com/liaofu6/PumpkinDroid/releases) 页面下载
+1. 到 [Releases](https://github.com/liaofu6/PumpkinDroid/releases/latest) 下载最新的 `PumpkinDroid-x.y.z-debug.apk`
 2. 允许「安装未知来源应用」后安装
 3. 打开应用 →「引擎」页下载引擎 →「服务器」页新建并启动
+4. 之后有新版本时，「设置」页的「软件更新」可以直接下载安装
 
 系统要求：Android 8.0（API 26）及以上，**arm64 设备**（Pumpkin 官方只发布 arm64 构建，Java 运行时同样使用 aarch64 包）。
 
@@ -67,6 +69,16 @@ app/src/main/java/app/pumpkindroid/
 ```
 
 ## 更新日志
+
+### 0.5.0
+
+- 新增应用内自动更新：启动时检查 GitHub Release，可在「设置」页一键下载安装
+- 改进 Java 运行时安装与启动：
+  - 软件源增加清华、中科大镜像，Termux 官方源不可达时自动切换
+  - `LD_LIBRARY_PATH` 改为扫描 JRE 内所有含 `.so` 的目录，不再写死路径
+  - 优先选用 ELF 二进制，跳过无法在 Android 上执行的脚本包装器
+  - 服务端额外加上 `-XX:+UseSerialGC` 与 `-Xshare:auto`，降低手机端内存压力
+  - 新增安装诊断日志，引擎页可一键「复制诊断信息」反馈问题
 
 ### 0.4.0
 

@@ -7,6 +7,5 @@ local.properties
 .idea/
 .DS_Store
 
-# 仓库里只保留最新一次构建的安装包
-PumpkinDroid-0.*-debug.apk
-!PumpkinDroid-0.4.0-debug.apk
+# 安装包只放在 Releases，不进仓库
+PumpkinDroid-*-debug.apk

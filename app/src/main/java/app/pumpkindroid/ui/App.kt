@@ -84,6 +84,7 @@ fun App() {
     val engineState by app.engine.state.collectAsStateWithLifecycle()
     val javaState by app.java.state.collectAsStateWithLifecycle()
     val appearance by app.appearance.state.collectAsStateWithLifecycle()
+    val update by app.updates.state.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -128,7 +129,7 @@ fun App() {
                         selected = tab == 3,
                         onClick = { tab = 3 },
                         icon = { Icon(Icons.Rounded.Palette, contentDescription = null) },
-                        label = { Text("外观") },
+                        label = { Text("设置") },
                     )
                 }
             }
@@ -175,11 +176,13 @@ fun App() {
                     states = states,
                     engineState = engineState,
                     host = host,
+                    updateVersion = if (update.available) update.latestVersion else null,
                     onOpen = { openedId = it },
                     onStart = { app.servers.start(it) },
                     onStop = { app.servers.stop(it) },
                     onCreate = { showCreate = true },
                     onGoEngine = { tab = 1 },
+                    onGoUpdate = { tab = 3 },
                 )
                 tab == 1 -> EngineScreen(
                     state = engineState,
@@ -195,6 +198,7 @@ fun App() {
                     onDeleteJre = { app.java.deleteJre() },
                     onDownloadJar = { app.java.downloadJar(it) },
                     onDeleteJar = { app.java.deleteJar(it) },
+                    diagnostics = { app.java.diagnostics() },
                 )
                 tab == 2 -> DeviceScreen(
                     host = host,
@@ -202,9 +206,12 @@ fun App() {
                 )
                 else -> SettingsScreen(
                     appearance = appearance,
+                    update = update,
                     onAccent = { app.appearance.setAccent(it) },
                     onBackground = { app.appearance.setBackground(it) },
                     onThemeMode = { app.appearance.setThemeMode(it) },
+                    onCheckUpdate = { app.updates.check() },
+                    onDownloadUpdate = { app.updates.download() },
                 )
             }
         }
@@ -262,11 +269,13 @@ private fun ServersScreen(
     states: Map<String, RuntimeState>,
     engineState: EngineState,
     host: String?,
+    updateVersion: String?,
     onOpen: (String) -> Unit,
     onStart: (String) -> Unit,
     onStop: (String) -> Unit,
     onCreate: () -> Unit,
     onGoEngine: () -> Unit,
+    onGoUpdate: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -291,6 +300,32 @@ private fun ServersScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        if (updateVersion != null) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            "有新版本 $updateVersion",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "从 GitHub 下载并安装，更新不会影响已建好的服务器和存档。",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = onGoUpdate) { Text("去更新") }
+                    }
+                }
             }
         }
 

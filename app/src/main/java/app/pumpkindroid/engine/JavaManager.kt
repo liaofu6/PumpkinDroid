@@ -51,6 +51,10 @@ class JavaManager(context: Context) {
     private val jreRoot = File(root, "jre")
     private val jarsRoot = File(root, "jars").apply { mkdirs() }
     private val cacheRoot = File(appContext.cacheDir, "java-deb").apply { mkdirs() }
+    private val logFile = File(root, "install.log")
+
+    /** Mirror picked when the package index was last read successfully. */
+    private var activeBase: String = MIRRORS.first()
 
     val javaHome: File get() = javaHomeRoot
 
@@ -65,26 +69,61 @@ class JavaManager(context: Context) {
     val javaBin: File get() = findJavaBin() ?: File(jreRoot, "bin/java")
 
     private fun findJavaBin(): File? {
-        File(jreRoot, "bin/java").takeIf { it.isFile }?.let { return it }
-        val jvm = File(jreRoot, "lib/jvm")
-        jvm.listFiles()
-            ?.asSequence()
-            ?.map { File(it, "bin/java") }
-            ?.firstOrNull { it.isFile }
-            ?.let { return it }
-        // Last resort: the archive layout may differ from what we expect.
-        return runCatching {
+        val candidates = buildList {
+            File(jreRoot, "lib/jvm").listFiles()?.forEach { jvm ->
+                add(File(jvm, "bin/java"))
+                add(File(jvm, "jre/bin/java"))
+            }
+            add(File(jreRoot, "bin/java"))
+        }.filter { it.isFile }
+
+        // `bin/java` is sometimes a wrapper script; exec() of a script fails because Android has
+        // no /bin/sh, so an ELF binary is always preferred.
+        candidates.firstOrNull { isElf(it) }?.let { return it }
+
+        runCatching {
             java.nio.file.Files.walk(jreRoot.toPath(), 6).use { stream ->
                 stream
                     .filter { java.nio.file.Files.isRegularFile(it) }
                     .filter {
                         it.fileName?.toString() == "java" && it.parent?.fileName?.toString() == "bin"
                     }
+                    .map { it.toFile() }
+                    .filter { isElf(it) }
                     .findFirst()
                     .orElse(null)
-                    ?.toFile()
             }
-        }.getOrNull()
+        }.getOrNull()?.let { return it }
+
+        return candidates.firstOrNull()
+    }
+
+    private fun isElf(file: File): Boolean = runCatching {
+        file.inputStream().use { stream ->
+            val magic = ByteArray(4)
+            if (stream.read(magic) < 4) return@runCatching false
+            magic[0] == 0x7F.toByte() && magic[1] == 'E'.code.toByte() &&
+                magic[2] == 'L'.code.toByte() && magic[3] == 'F'.code.toByte()
+        }
+    }.getOrDefault(false)
+
+    /** Every directory holding a shared library, so the JVM can resolve its native deps. */
+    fun libraryPath(): String {
+        val dirs = LinkedHashSet<String>()
+        File(jreRoot, "lib").takeIf { it.isDirectory }?.let { dirs += it.absolutePath }
+        File(jreRoot, "lib/jvm").listFiles()?.forEach { jvm ->
+            listOf("lib", "lib/jli", "lib/server", "lib/client").forEach { sub ->
+                File(jvm, sub).takeIf { it.isDirectory }?.let { dirs += it.absolutePath }
+            }
+        }
+        fun scan(dir: File, depth: Int) {
+            if (depth > 4) return
+            val children = dir.listFiles().orEmpty()
+            if (children.any { it.isFile && it.name.endsWith(".so") }) dirs += dir.absolutePath
+            children.filter { it.isDirectory }.forEach { scan(it, depth + 1) }
+        }
+        scan(jreRoot, 1)
+        return dirs.joinToString(":")
     }
 
     private fun extractedFileCount(): Int = runCatching {
@@ -99,6 +138,15 @@ class JavaManager(context: Context) {
     val state: StateFlow<JavaState> = _state.asStateFlow()
 
     fun isJreReady(): Boolean = File(jreRoot, ".ready").isFile && findJavaBin() != null
+
+    /** Log of the last install attempt, used by the “复制诊断信息” button. */
+    fun diagnostics(): String = runCatching {
+        if (logFile.isFile) logFile.readText().takeLast(4000) else ""
+    }.getOrDefault("")
+
+    private fun log(line: String) {
+        runCatching { logFile.appendText("$line\n") }
+    }
 
     fun refreshVersions() {
         if (_state.value.checkingVersions) return
@@ -120,9 +168,13 @@ class JavaManager(context: Context) {
         if (_state.value.jreBusy) return
         scope.launch {
             _state.update { it.copy(jreBusy = true, jreProgress = 0f, jreStatus = "读取软件源…", message = null) }
+            runCatching { logFile.writeText("") }
+            log("== 安装开始 ${java.util.Date()} ==")
             try {
                 val packages = fetchPackageIndex()
+                log("软件源：$activeBase（${packages.size} 个包）")
                 val installOrder = resolveClosure(packages)
+                log("安装顺序：${installOrder.joinToString()}")
                 require(installOrder.contains(ROOT_PACKAGE)) { "软件源里没有 $ROOT_PACKAGE" }
 
                 jreRoot.deleteRecursively()
@@ -134,7 +186,7 @@ class JavaManager(context: Context) {
                     val pkg = packages.getValue(name)
                     _state.update { it.copy(jreStatus = "下载 $name…", jreProgress = (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)) }
                     val deb = File(cacheRoot, "$name.deb")
-                    download("https://packages.termux.dev/apt/termux-main/${pkg.path}", deb) { fraction ->
+                    download("$activeBase/${pkg.path}", deb) { fraction ->
                         val overall = (doneBytes + (pkg.size * fraction).toLong()).toFloat() / totalBytes
                         _state.update { it.copy(jreProgress = overall.coerceIn(0f, 1f)) }
                     }
@@ -151,13 +203,18 @@ class JavaManager(context: Context) {
                 require(bin != null) {
                     val files = extractedFileCount()
                     val top = jreRoot.list()?.take(6)?.joinToString("/") ?: "空"
+                    log("✖ 未找到 java（文件 $files 个，顶层：$top）")
                     "解包完成但没有找到 java（文件 $files 个，顶层目录：$top）"
                 }
                 makeExecutable(bin.parentFile!!)
                 bin!!.setExecutable(true, false)
+                log("java 可执行文件：${bin.absolutePath}（ELF=${isElf(bin)}）")
+                log("JAVA_HOME：${javaHomeRoot.absolutePath}")
+                log("LD_LIBRARY_PATH：${libraryPath()}")
 
                 _state.update { it.copy(jreStatus = "自检中…") }
                 val report = selfTest()
+                log("✔ 自检通过：$report")
                 File(jreRoot, ".ready").writeText(System.currentTimeMillis().toString())
                 _state.update {
                     it.copy(
@@ -169,6 +226,7 @@ class JavaManager(context: Context) {
                     )
                 }
             } catch (e: Exception) {
+                log("✖ 安装失败：${e.message}")
                 jreRoot.deleteRecursively()
                 _state.update {
                     it.copy(
@@ -242,8 +300,25 @@ class JavaManager(context: Context) {
 
     /** Package name -> path, size and dependencies from Termux's Packages index. */
     private fun fetchPackageIndex(): Map<String, TermuxPackage> {
-        val conn = open("https://packages.termux.dev/apt/termux-main/dists/stable/main/binary-aarch64/Packages.gz")
-        val text = GZIPInputStream(conn.inputStream).bufferedReader().use { it.readText() }
+        val indexPath = "dists/stable/main/binary-aarch64/Packages.gz"
+        var lastError: Exception? = null
+        for (base in MIRRORS) {
+            try {
+                val conn = open("$base/$indexPath")
+                val text = GZIPInputStream(conn.inputStream).bufferedReader().use { it.readText() }
+                val parsed = parseIndex(text)
+                if (parsed.isEmpty()) error("索引为空")
+                activeBase = base
+                return parsed
+            } catch (e: Exception) {
+                lastError = e
+                log("软件源 $base 不可用：${e.message}")
+            }
+        }
+        throw lastError ?: IllegalStateException("没有可用的软件源")
+    }
+
+    private fun parseIndex(text: String): Map<String, TermuxPackage> {
         val result = mutableMapOf<String, TermuxPackage>()
         text.split("\n\n").forEach { block ->
             var name: String? = null
@@ -313,7 +388,9 @@ class JavaManager(context: Context) {
      */
     private fun selfTest(): String {
         val bin = javaBin
+        log("自检命令：${bin.absolutePath} -version")
         val (code, output) = runJava(bin, listOf("-version"))
+        log("自检退出码 $code\n$output")
         if (code != 0) {
             error("Java 自检失败（退出码 $code）：\n${output.trim().takeLast(700)}")
         }
@@ -351,15 +428,9 @@ class JavaManager(context: Context) {
     /** Environment needed by the extracted Termux JDK (prefix libs + JDK libs on the loader path). */
     private fun javaEnvironment(workDir: File = jreRoot): Map<String, String> {
         val home = javaHomeRoot
-        val libraryPath = listOf(
-            File(jreRoot, "lib"),
-            File(home, "lib"),
-            File(home, "lib/jli"),
-            File(home, "lib/server"),
-        ).filter { it.isDirectory }.joinToString(":") { it.absolutePath }
         return mapOf(
             "JAVA_HOME" to home.absolutePath,
-            "LD_LIBRARY_PATH" to libraryPath,
+            "LD_LIBRARY_PATH" to libraryPath(),
             "HOME" to workDir.absolutePath,
             "TMPDIR" to cacheRoot.absolutePath,
             "PATH" to "${File(home, "bin").absolutePath}:/system/bin:/system/xbin",
@@ -413,5 +484,12 @@ class JavaManager(context: Context) {
          * against) are resolved recursively from the repository index at install time.
          */
         const val ROOT_PACKAGE = "openjdk-21"
+
+        /** Tried in order; the first reachable mirror is used for the whole install. */
+        val MIRRORS = listOf(
+            "https://packages.termux.dev/apt/termux-main",
+            "https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main",
+            "https://mirrors.ustc.edu.cn/termux/apt/termux-main",
+        )
     }
 }

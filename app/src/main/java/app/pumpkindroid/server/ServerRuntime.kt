@@ -20,7 +20,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 /** How a server process is launched. */
 sealed interface LaunchSpec {
     data class Pumpkin(val binary: File) : LaunchSpec
-    data class Java(val javaHome: File, val javaBin: File, val jar: File) : LaunchSpec
+    data class Java(
+        val javaHome: File,
+        val javaBin: File,
+        val jar: File,
+        val libraryPath: String,
+    ) : LaunchSpec
 }
 
 /**
@@ -241,20 +246,13 @@ class ServerRuntime(
     private fun spawnJava(spec: LaunchSpec.Java): Process {
         val heap = profile.memoryLimitMb.coerceAtLeast(512)
         val tmp = File(dir, "tmp").apply { mkdirs() }
-        val jdkLib = File(spec.javaHome, "lib")
-        // spec.javaHome is <jre>/lib/jvm/openjdk-*; <jre>/lib holds the Termux prefix libraries.
-        val prefixLib = File(spec.javaHome, "../../lib").canonicalFile
-        val libraryPath = listOf(
-            prefixLib,
-            jdkLib,
-            File(jdkLib, "jli"),
-            File(jdkLib, "server"),
-        ).filter { it.isDirectory }.joinToString(":") { it.absolutePath }
 
         val command = listOf(
             spec.javaBin.absolutePath,
             "-Xms256M",
             "-Xmx${heap}M",
+            "-XX:+UseSerialGC",
+            "-Xshare:auto",
             "-Djava.awt.headless=true",
             "-Dfile.encoding=UTF-8",
             "-Dstdout.encoding=UTF-8",
@@ -271,7 +269,7 @@ class ServerRuntime(
             .apply {
                 environment().apply {
                     put("JAVA_HOME", spec.javaHome.absolutePath)
-                    put("LD_LIBRARY_PATH", libraryPath)
+                    put("LD_LIBRARY_PATH", spec.libraryPath)
                     put("PATH", "${File(spec.javaHome, "bin").absolutePath}:/system/bin:/system/xbin")
                     put("HOME", dir.absolutePath)
                     put("TMPDIR", tmp.absolutePath)
@@ -280,7 +278,8 @@ class ServerRuntime(
                 }
             }
         onLog("ℹ 使用 Java 运行时：${spec.javaBin.absolutePath}")
-        onLog("ℹ LD_LIBRARY_PATH=$libraryPath")
+        onLog("ℹ JAVA_HOME=${spec.javaHome.absolutePath}")
+        onLog("ℹ LD_LIBRARY_PATH=${spec.libraryPath}")
         return startWithLinkerFallback(builder, spec.javaBin.absolutePath)
     }
 
