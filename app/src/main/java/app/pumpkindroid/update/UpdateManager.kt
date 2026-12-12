@@ -102,36 +102,57 @@ class UpdateManager(context: Context, private val repo: String) {
             _state.update { it.copy(downloading = true, progress = 0f, message = null) }
             val target = File(cacheDir, snapshot.assetName ?: "update.apk")
             val part = File(cacheDir, "${target.name}.part")
-            try {
-                val conn = open(url)
-                val total = conn.contentLengthLong.takeIf { it > 0 } ?: snapshot.assetSize
-                var done = 0L
-                var published = 0f
-                conn.inputStream.use { input ->
-                    part.outputStream().use { output ->
-                        val buffer = ByteArray(128 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            done += read
-                            if (total > 0) {
-                                val fraction = (done.toFloat() / total).coerceIn(0f, 1f)
-                                if (fraction - published >= 0.01f) {
-                                    published = fraction
-                                    _state.update { it.copy(progress = fraction) }
-                                }
-                            }
+            var lastError: Exception? = null
+            for (prefix in DOWNLOAD_PROXIES) {
+                val candidate = prefix + url
+                try {
+                    downloadTo(candidate, part, snapshot.assetSize) { fraction ->
+                        _state.update { it.copy(progress = fraction) }
+                    }
+                    check(part.renameTo(target)) { "无法保存安装包" }
+                    _state.update { it.copy(downloading = false, progress = 1f) }
+                    install(target)
+                    return@launch
+                } catch (e: Exception) {
+                    part.delete()
+                    lastError = e
+                }
+            }
+            _state.update {
+                it.copy(
+                    downloading = false,
+                    message = "下载失败（已尝试直连与镜像）：${lastError?.message}",
+                )
+            }
+        }
+    }
+
+    private suspend fun downloadTo(url: String, target: File, expected: Long, onProgress: (Float) -> Unit) {
+        val conn = open(url)
+        val total = conn.contentLengthLong.takeIf { it > 0 } ?: expected
+        var done = 0L
+        var published = 0f
+        conn.inputStream.use { input ->
+            target.outputStream().use { output ->
+                val buffer = ByteArray(128 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    output.write(buffer, 0, read)
+                    done += read
+                    if (total > 0) {
+                        val fraction = (done.toFloat() / total).coerceIn(0f, 1f)
+                        if (fraction - published >= 0.01f) {
+                            published = fraction
+                            onProgress(fraction)
                         }
                     }
                 }
-                check(part.renameTo(target)) { "无法保存安装包" }
-                _state.update { it.copy(downloading = false, progress = 1f) }
-                install(target)
-            } catch (e: Exception) {
-                part.delete()
-                _state.update { it.copy(downloading = false, message = "下载更新失败：${e.message}") }
             }
+        }
+        val size = target.length()
+        if (size < 1024 || (expected > 0 && size < expected * 0.9)) {
+            error("安装包不完整（$size 字节）")
         }
     }
 
@@ -154,11 +175,19 @@ class UpdateManager(context: Context, private val repo: String) {
     }
 
     private fun fetchLatest(): Release {
-        val conn = open(
-            "https://api.github.com/repos/$repo/releases/latest",
-            "application/vnd.github+json",
-        )
-        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+        var lastError: Exception? = null
+        for (host in API_HOSTS) {
+            try {
+                val conn = open("$host/repos/$repo/releases/latest", "application/vnd.github+json")
+                return parseRelease(JSONObject(conn.inputStream.bufferedReader().use { it.readText() }))
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException("没有可用的更新源")
+    }
+
+    private fun parseRelease(json: JSONObject): Release {
         val assets = json.getJSONArray("assets")
         for (index in 0 until assets.length()) {
             val asset = assets.getJSONObject(index)
@@ -188,6 +217,22 @@ class UpdateManager(context: Context, private val repo: String) {
     }
 
     private companion object {
+        /** 国内直连 api.github.com 经常失败，按顺序尝试镜像。 */
+        val API_HOSTS = listOf(
+            "https://api.github.com",
+            "https://api.kkgithub.com",
+            "https://gh-proxy.com/https://api.github.com",
+            "https://ghfast.top/https://api.github.com",
+        )
+
+        /** 空字符串代表直连，其余为加速前缀。 */
+        val DOWNLOAD_PROXIES = listOf(
+            "",
+            "https://gh-proxy.com/",
+            "https://ghfast.top/",
+            "https://ghproxy.net/",
+        )
+
         fun isNewer(latest: String, current: String): Boolean {
             val a = latest.trim().removePrefix("v").split('.', '-')
             val b = current.trim().removePrefix("v").split('.', '-')

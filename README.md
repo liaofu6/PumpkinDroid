@@ -70,6 +70,12 @@ app/src/main/java/app/pumpkindroid/
 
 ## 更新日志
 
+### 0.6.1
+
+- 更新检查与下载增加国内镜像兜底：`api.github.com` 直连失败时自动改用镜像 API，APK 依次尝试直连、gh-proxy、ghfast、ghproxy 下载
+- Pumpkin 引擎的版本查询与二进制下载同样支持镜像
+- 下载完整性校验，避免网络中断留下半个安装包
+
 ### 0.6.0
 
 - 新增自定义背景色：RGB 滑块或直接输入十六进制，深色模式自动派生同色系深色底

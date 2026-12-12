@@ -95,41 +95,54 @@ class EngineManager(context: Context) {
             val dir = File(root, remote.id).apply { mkdirs() }
             try {
                 val part = File(dir, "pumpkin.part")
-                val connection = open(remote.url, "application/octet-stream")
-                val total = connection.contentLengthLong.takeIf { it > 0 } ?: remote.size
-                var done = 0L
-                var published = 0f
-                connection.inputStream.use { input ->
-                    part.outputStream().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val read = input.read(buffer)
-                            if (read < 0) break
-                            output.write(buffer, 0, read)
-                            done += read
-                            if (total > 0) {
-                                val progress = (done.toFloat() / total).coerceIn(0f, 1f)
-                                if (progress - published >= 0.01f) {
-                                    published = progress
-                                    _state.update { it.copy(progress = progress) }
+                var lastError: Exception? = null
+                for (prefix in DOWNLOAD_PROXIES) {
+                    try {
+                        val connection = open(prefix + remote.url, "application/octet-stream")
+                        val total = connection.contentLengthLong.takeIf { it > 0 } ?: remote.size
+                        var done = 0L
+                        var published = 0f
+                        connection.inputStream.use { input ->
+                            part.outputStream().use { output ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val read = input.read(buffer)
+                                    if (read < 0) break
+                                    output.write(buffer, 0, read)
+                                    done += read
+                                    if (total > 0) {
+                                        val progress = (done.toFloat() / total).coerceIn(0f, 1f)
+                                        if (progress - published >= 0.01f) {
+                                            published = progress
+                                            _state.update { it.copy(progress = progress) }
+                                        }
+                                    }
                                 }
                             }
                         }
+                        val magic = part.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
+                        require(magic.contentEquals(ELF_MAGIC)) { "下载到的文件不是可执行程序" }
+                        val binary = File(dir, "pumpkin")
+                        binary.delete()
+                        check(part.renameTo(binary)) { "无法保存引擎文件" }
+                        binary.setExecutable(true, false)
+                        File(dir, "meta.json").writeText(
+                            JSONObject()
+                                .put("label", remote.label)
+                                .put("channel", remote.channel.label)
+                                .toString()
+                        )
+                        _state.update { it.copy(installed = scanInstalled(), downloadingId = null, progress = 1f) }
+                        return@launch
+                    } catch (e: Exception) {
+                        part.delete()
+                        lastError = e
                     }
                 }
-                val magic = part.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
-                require(magic.contentEquals(ELF_MAGIC)) { "下载到的文件不是可执行程序" }
-                val binary = File(dir, "pumpkin")
-                binary.delete()
-                check(part.renameTo(binary)) { "无法保存引擎文件" }
-                binary.setExecutable(true, false)
-                File(dir, "meta.json").writeText(
-                    JSONObject()
-                        .put("label", remote.label)
-                        .put("channel", remote.channel.label)
-                        .toString()
-                )
-                _state.update { it.copy(installed = scanInstalled(), downloadingId = null, progress = 1f) }
+                dir.deleteRecursively()
+                _state.update {
+                    it.copy(downloadingId = null, message = "下载失败（已尝试直连与镜像）：${lastError?.message}")
+                }
             } catch (e: Exception) {
                 dir.deleteRecursively()
                 _state.update { it.copy(downloadingId = null, message = "下载失败：${e.message}") }
@@ -143,32 +156,40 @@ class EngineManager(context: Context) {
     }
 
     private fun fetch(): RemoteEngine? {
-        val api = "https://api.github.com/repos/Pumpkin-MC/Pumpkin/releases"
-        val url = "$api/latest"
-        val connection = open(url, "application/vnd.github+json")
-        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val assets = json.getJSONArray("assets")
-        val tag = json.getString("tag_name")
-        for (index in 0 until assets.length()) {
-            val asset = assets.getJSONObject(index)
-            val name = asset.getString("name")
-            if (name.contains("android", ignoreCase = true) &&
-                !name.endsWith(".sig") &&
-                !name.endsWith(".sha256")
-            ) {
-                val updated = asset.optString("updated_at", json.optString("published_at"))
-                return RemoteEngine(
-                    channel = EngineChannel.Stable,
-                    tag = tag,
-                    label = tag,
-                    assetName = name,
-                    url = asset.getString("browser_download_url"),
-                    size = asset.optLong("size"),
-                    updated = updated,
+        var lastError: Exception? = null
+        for (host in API_HOSTS) {
+            try {
+                val connection = open(
+                    "$host/repos/Pumpkin-MC/Pumpkin/releases/latest",
+                    "application/vnd.github+json",
                 )
+                val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+                val assets = json.getJSONArray("assets")
+                val tag = json.getString("tag_name")
+                for (index in 0 until assets.length()) {
+                    val asset = assets.getJSONObject(index)
+                    val name = asset.getString("name")
+                    if (name.contains("android", ignoreCase = true) &&
+                        !name.endsWith(".sig") &&
+                        !name.endsWith(".sha256")
+                    ) {
+                        return RemoteEngine(
+                            channel = EngineChannel.Stable,
+                            tag = tag,
+                            label = tag,
+                            assetName = name,
+                            url = asset.getString("browser_download_url"),
+                            size = asset.optLong("size"),
+                            updated = asset.optString("updated_at", json.optString("published_at")),
+                        )
+                    }
+                }
+                return null
+            } catch (e: Exception) {
+                lastError = e
             }
         }
-        return null
+        throw lastError ?: IllegalStateException("没有可用的更新源")
     }
 
     private fun open(url: String, accept: String): HttpURLConnection {
@@ -200,5 +221,21 @@ class EngineManager(context: Context) {
 
     private companion object {
         val ELF_MAGIC = byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
+
+        /** 国内直连 api.github.com 经常失败，按顺序尝试镜像。 */
+        val API_HOSTS = listOf(
+            "https://api.github.com",
+            "https://api.kkgithub.com",
+            "https://gh-proxy.com/https://api.github.com",
+            "https://ghfast.top/https://api.github.com",
+        )
+
+        /** 空字符串代表直连，其余为加速前缀。 */
+        val DOWNLOAD_PROXIES = listOf(
+            "",
+            "https://gh-proxy.com/",
+            "https://ghfast.top/",
+            "https://ghproxy.net/",
+        )
     }
 }
