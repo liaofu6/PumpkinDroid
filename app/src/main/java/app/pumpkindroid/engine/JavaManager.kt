@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -285,6 +286,8 @@ class JavaManager(context: Context) {
                 }
             } catch (e: Exception) {
                 log("✖ 安装失败：${e.message}")
+                // 失败时清掉已选镜像，下次重新探测，避免一直卡在被限流的源上
+                prefs.edit().remove(KEY_MIRROR).apply()
                 jreRoot.deleteRecursively()
                 _state.update {
                     it.copy(
@@ -368,8 +371,20 @@ class JavaManager(context: Context) {
         return parsed
     }
 
-    /** 并行探测各镜像，谁先响应就用谁，避免卡在连不上的官方源上。 */
+    /** 并行探测各镜像，谁先响应就用谁；上次成功的源会优先直接复用。 */
     private suspend fun pickFastestMirror(): String = coroutineScope {
+        val cached = prefs.getString(KEY_MIRROR, null)
+        if (cached != null) {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) { open("$cached/$INDEX_PATH").inputStream.close() }
+            }.isSuccess
+            if (ok) {
+                log("复用上次的软件源：$cached")
+                return@coroutineScope cached
+            }
+            log("上次的软件源不可用，重新探测：$cached")
+        }
+
         val channel = kotlinx.coroutines.channels.Channel<String>(MIRRORS.size)
         MIRRORS.forEach { base ->
             launch(Dispatchers.IO) {
@@ -379,8 +394,9 @@ class JavaManager(context: Context) {
                 if (ok) channel.trySend(base)
             }
         }
-        val chosen = withTimeoutOrNull(10_000) { channel.receive() } ?: MIRRORS.first()
+        val chosen = withTimeoutOrNull(12_000) { channel.receive() } ?: MIRRORS.first()
         channel.close()
+        prefs.edit().putString(KEY_MIRROR, chosen).apply()
         chosen
     }
 
@@ -544,15 +560,19 @@ class JavaManager(context: Context) {
         conn.connectTimeout = 20_000
         conn.readTimeout = 60_000
         conn.instanceFollowRedirects = true
-        conn.setRequestProperty("User-Agent", "PumpkinDroid-Android")
+        // 用 apt 风格的 UA，部分镜像会拦截未知客户端的批量请求
+        conn.setRequestProperty("User-Agent", "Debian APT-HTTP/1.3 (2.4.12) PumpkinDroid")
+        conn.setRequestProperty("Accept", "*/*")
         if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
         return conn
     }
 
     private companion object {
-        /** 官方源经常连不上，按顺序尝试；国内源排在前面，实际会并行探测取最快。 */
+        /** 国内源优先，实际会并行探测取最快；均可提供 Termux 包。 */
         val MIRRORS = listOf(
             "https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main",
+            "https://mirrors.bfsu.edu.cn/termux/apt/termux-main",
+            "https://mirror.nju.edu.cn/termux/apt/termux-main",
             "https://mirrors.ustc.edu.cn/termux/apt/termux-main",
             "https://packages.termux.dev/apt/termux-main",
         )
@@ -566,5 +586,6 @@ class JavaManager(context: Context) {
         val EXTRA_PACKAGES = listOf("libc++", "libandroid-support")
 
         const val KEY_VARIANT = "jre_variant"
+        const val KEY_MIRROR = "jre_mirror"
     }
 }

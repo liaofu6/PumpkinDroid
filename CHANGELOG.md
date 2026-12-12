@@ -9,6 +9,13 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.8.3 — 2026-12-12
+
+**Changed**
+
+- Added two more Termux mirrors (BFSU, NJU) and the last working mirror is now cached and retried first.
+- Package requests use an apt-style User-Agent, and the cached mirror is dropped after a failed install so the next attempt re-probes.
+
 ### 0.8.2 — 2026-12-12
 
 **Fixed**
@@ -119,6 +126,13 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.8.3 — 2026-12-12
+
+**变更**
+
+- 新增北外、南大两个 Termux 镜像；记住上次成功的镜像并优先复用。
+- 包请求改用 apt 风格的 User-Agent；安装失败时清除已选镜像，下次重新探测。
 
 ### 0.8.2 — 2026-12-12
 
