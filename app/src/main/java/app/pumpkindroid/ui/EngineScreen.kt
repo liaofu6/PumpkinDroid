@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -51,6 +52,7 @@ fun EngineScreen(
     onDownloadJar: (VanillaVersion) -> Unit,
     onDeleteJar: (String) -> Unit,
     diagnostics: () -> String,
+    onJreVariant: (Int) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -234,10 +236,28 @@ fun EngineScreen(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "自动安装和 JDK 完整的 OpenJDK 21（aarch64，含全部运行库），装好后可运行原版服务端",
+                "新版服务端需要更高的 Java；装好后无法启动就换一个版本重试",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(21, 25).forEach { version ->
+                    FilterChip(
+                        selected = javaState.variant == version,
+                        onClick = { onJreVariant(version) },
+                        label = { Text("Java $version") },
+                    )
+                }
+            }
+            if (javaState.installedVariant != null && javaState.installedVariant != javaState.variant) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "当前已安装 Java ${javaState.installedVariant}，切换后需要重新下载安装。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = WarnAmber,
+                )
+            }
         }
 
         item {

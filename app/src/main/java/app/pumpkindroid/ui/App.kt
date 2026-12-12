@@ -87,6 +87,7 @@ fun App() {
     val javaState by app.java.state.collectAsStateWithLifecycle()
     val appearance by app.appearance.state.collectAsStateWithLifecycle()
     val update by app.updates.state.collectAsStateWithLifecycle()
+    val sourceMode by app.sources.mode.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -213,6 +214,7 @@ fun App() {
                     onDownloadJar = { app.java.downloadJar(it) },
                     onDeleteJar = { app.java.deleteJar(it) },
                     diagnostics = { app.java.diagnostics() },
+                    onJreVariant = { app.java.setVariant(it) },
                 )
                 tab == 2 -> DeviceScreen(
                     host = host,
@@ -231,6 +233,8 @@ fun App() {
                     onBackgroundVideo = { app.appearance.setBackgroundVideo(it) },
                     onScrim = { app.appearance.setScrimAlpha(it) },
                     onClearBackdrop = { app.appearance.clearBackdrop() },
+                    sourceMode = sourceMode,
+                    onSourceMode = { app.sources.setMode(it) },
                 )
             }
         }

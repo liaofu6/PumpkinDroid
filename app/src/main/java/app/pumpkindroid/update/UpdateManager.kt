@@ -3,6 +3,7 @@ package app.pumpkindroid.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import app.pumpkindroid.data.SourceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,7 +43,11 @@ private data class Release(
  * Checks the project's GitHub releases for a newer build, downloads the APK and hands it to the
  * system package installer.
  */
-class UpdateManager(context: Context, private val repo: String) {
+class UpdateManager(
+    context: Context,
+    private val repo: String,
+    private val sources: SourceSettings,
+) {
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -103,7 +108,7 @@ class UpdateManager(context: Context, private val repo: String) {
             val target = File(cacheDir, snapshot.assetName ?: "update.apk")
             val part = File(cacheDir, "${target.name}.part")
             var lastError: Exception? = null
-            for (prefix in DOWNLOAD_PROXIES) {
+            for (prefix in sources.downloadPrefixes()) {
                 val candidate = prefix + url
                 try {
                     downloadTo(candidate, part, snapshot.assetSize) { fraction ->
@@ -176,7 +181,7 @@ class UpdateManager(context: Context, private val repo: String) {
 
     private fun fetchLatest(): Release {
         var lastError: Exception? = null
-        for (host in API_HOSTS) {
+        for (host in sources.apiHosts()) {
             try {
                 val conn = open("$host/repos/$repo/releases/latest", "application/vnd.github+json")
                 return parseRelease(JSONObject(conn.inputStream.bufferedReader().use { it.readText() }))
@@ -217,22 +222,6 @@ class UpdateManager(context: Context, private val repo: String) {
     }
 
     private companion object {
-        /** 国内直连 api.github.com 经常失败，按顺序尝试镜像。 */
-        val API_HOSTS = listOf(
-            "https://api.github.com",
-            "https://api.kkgithub.com",
-            "https://gh-proxy.com/https://api.github.com",
-            "https://ghfast.top/https://api.github.com",
-        )
-
-        /** 空字符串代表直连，其余为加速前缀。 */
-        val DOWNLOAD_PROXIES = listOf(
-            "",
-            "https://gh-proxy.com/",
-            "https://ghfast.top/",
-            "https://ghproxy.net/",
-        )
-
         fun isNewer(latest: String, current: String): Boolean {
             val a = latest.trim().removePrefix("v").split('.', '-')
             val b = current.trim().removePrefix("v").split('.', '-')

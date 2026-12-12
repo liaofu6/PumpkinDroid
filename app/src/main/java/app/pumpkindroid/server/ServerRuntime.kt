@@ -111,6 +111,9 @@ class ServerRuntime(
         )
         onState(state)
         onLog(if (crashed) "✖ 服务器已退出：${error ?: "未知原因"}" else "■ 服务器已停止")
+        if (crashed && launch is LaunchSpec.Java) {
+            onLog("ℹ 若是较新的服务端，可能要求更高的 Java 版本，可到「引擎」页切换 Java 25 重新安装后重试")
+        }
         onExit(crashed)
     }
 

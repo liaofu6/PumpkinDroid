@@ -2,6 +2,7 @@ package app.pumpkindroid.engine
 
 import android.content.Context
 import android.os.Build
+import app.pumpkindroid.data.SourceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +57,10 @@ private fun String.sanitized(): String = replace(Regex("[^A-Za-z0-9._-]"), "_")
  * Downloads official Pumpkin builds from GitHub releases. The asset name is discovered from the
  * release itself (anything containing "android"), so upstream renames do not break the app.
  */
-class EngineManager(context: Context) {
+class EngineManager(
+    context: Context,
+    private val sources: SourceSettings,
+) {
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -96,7 +100,7 @@ class EngineManager(context: Context) {
             try {
                 val part = File(dir, "pumpkin.part")
                 var lastError: Exception? = null
-                for (prefix in DOWNLOAD_PROXIES) {
+                for (prefix in sources.downloadPrefixes()) {
                     try {
                         val connection = open(prefix + remote.url, "application/octet-stream")
                         val total = connection.contentLengthLong.takeIf { it > 0 } ?: remote.size
@@ -157,7 +161,7 @@ class EngineManager(context: Context) {
 
     private fun fetch(): RemoteEngine? {
         var lastError: Exception? = null
-        for (host in API_HOSTS) {
+        for (host in sources.apiHosts()) {
             try {
                 val connection = open(
                     "$host/repos/Pumpkin-MC/Pumpkin/releases/latest",
@@ -221,21 +225,5 @@ class EngineManager(context: Context) {
 
     private companion object {
         val ELF_MAGIC = byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
-
-        /** 国内直连 api.github.com 经常失败，按顺序尝试镜像。 */
-        val API_HOSTS = listOf(
-            "https://api.github.com",
-            "https://api.kkgithub.com",
-            "https://gh-proxy.com/https://api.github.com",
-            "https://ghfast.top/https://api.github.com",
-        )
-
-        /** 空字符串代表直连，其余为加速前缀。 */
-        val DOWNLOAD_PROXIES = listOf(
-            "",
-            "https://gh-proxy.com/",
-            "https://ghfast.top/",
-            "https://ghproxy.net/",
-        )
     }
 }

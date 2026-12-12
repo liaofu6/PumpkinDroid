@@ -25,6 +25,8 @@ data class JavaState(
     val jreProgress: Float = 0f,
     val jreStatus: String = "",
     val jreDetail: String = "",
+    val variant: Int = 21,
+    val installedVariant: Int? = null,
     val versions: List<VanillaVersion> = emptyList(),
     val checkingVersions: Boolean = false,
     val downloadingJar: String? = null,
@@ -52,6 +54,25 @@ class JavaManager(context: Context) {
     private val jarsRoot = File(root, "jars").apply { mkdirs() }
     private val cacheRoot = File(appContext.cacheDir, "java-deb").apply { mkdirs() }
     private val logFile = File(root, "install.log")
+    private val prefs = appContext.getSharedPreferences("java_runtime", Context.MODE_PRIVATE)
+
+    /** 当前选择的 JDK 大版本；新版 Minecraft 服务端需要更新的 Java。 */
+    fun variant(): Int = prefs.getInt(KEY_VARIANT, 21)
+
+    fun setVariant(value: Int) {
+        prefs.edit().putInt(KEY_VARIANT, value).apply()
+        _state.update {
+            it.copy(
+                variant = value,
+                jreReady = isJreReady(),
+                installedVariant = installedVariant(),
+            )
+        }
+    }
+
+    private fun installedVariant(): Int? = runCatching {
+        File(jreRoot, ".ready").takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()
+    }.getOrNull()
 
     /** Mirror picked when the package index was last read successfully. */
     private var activeBase: String = MIRRORS.first()
@@ -61,6 +82,8 @@ class JavaManager(context: Context) {
     /** The JDK root inside the extracted Termux tree (`lib/jvm/openjdk-*`). */
     private val javaHomeRoot: File
         get() {
+            val preferred = File(jreRoot, "lib/jvm/openjdk-${variant()}")
+            if (File(preferred, "bin/java").isFile) return preferred
             val jvm = File(jreRoot, "lib/jvm")
             return jvm.listFiles()?.firstOrNull { File(it, "bin/java").isFile } ?: jreRoot
         }
@@ -70,6 +93,8 @@ class JavaManager(context: Context) {
 
     private fun findJavaBin(): File? {
         val candidates = buildList {
+            val preferred = File(jreRoot, "lib/jvm/openjdk-${variant()}")
+            add(File(preferred, "bin/java"))
             File(jreRoot, "lib/jvm").listFiles()?.forEach { jvm ->
                 add(File(jvm, "bin/java"))
                 add(File(jvm, "jre/bin/java"))
@@ -133,11 +158,16 @@ class JavaManager(context: Context) {
     }.getOrDefault(0)
 
     private val _state = MutableStateFlow(
-        JavaState(jreReady = isJreReady(), installedJars = scanJars())
+        JavaState(
+            jreReady = isJreReady(),
+            installedJars = scanJars(),
+            variant = variant(),
+            installedVariant = installedVariant(),
+        )
     )
     val state: StateFlow<JavaState> = _state.asStateFlow()
 
-    fun isJreReady(): Boolean = File(jreRoot, ".ready").isFile && findJavaBin() != null
+    fun isJreReady(): Boolean = installedVariant() == variant() && findJavaBin() != null
 
     /** Log of the last install attempt, used by the “复制诊断信息” button. */
     fun diagnostics(): String = runCatching {
@@ -173,9 +203,10 @@ class JavaManager(context: Context) {
             try {
                 val packages = fetchPackageIndex()
                 log("软件源：$activeBase（${packages.size} 个包）")
-                val installOrder = resolveClosure(packages)
+                val rootPackage = "openjdk-${variant()}"
+                val installOrder = resolveClosure(packages, rootPackage)
                 log("安装顺序：${installOrder.joinToString()}")
-                require(installOrder.contains(ROOT_PACKAGE)) { "软件源里没有 $ROOT_PACKAGE" }
+                require(installOrder.contains(rootPackage)) { "软件源里没有 $rootPackage" }
 
                 jreRoot.deleteRecursively()
                 jreRoot.mkdirs()
@@ -215,7 +246,7 @@ class JavaManager(context: Context) {
                 _state.update { it.copy(jreStatus = "自检中…") }
                 val report = selfTest()
                 log("✔ 自检通过：$report")
-                File(jreRoot, ".ready").writeText(System.currentTimeMillis().toString())
+                File(jreRoot, ".ready").writeText(variant().toString())
                 _state.update {
                     it.copy(
                         jreBusy = false,
@@ -223,6 +254,7 @@ class JavaManager(context: Context) {
                         jreProgress = 1f,
                         jreStatus = "已就绪",
                         jreDetail = report,
+                        installedVariant = variant(),
                     )
                 }
             } catch (e: Exception) {
@@ -341,10 +373,10 @@ class JavaManager(context: Context) {
     }
 
     /** Walks Depends transitively so shared libraries the JDK links against are all installed. */
-    private fun resolveClosure(index: Map<String, TermuxPackage>): List<String> {
+    private fun resolveClosure(index: Map<String, TermuxPackage>, rootPackage: String): List<String> {
         val ordered = mutableListOf<String>()
         val seen = mutableSetOf<String>()
-        val queue = ArrayDeque<String>().apply { add(ROOT_PACKAGE) }
+        val queue = ArrayDeque<String>().apply { add(rootPackage) }
         while (queue.isNotEmpty()) {
             val name = queue.removeFirst()
             if (!seen.add(name)) continue
@@ -479,17 +511,13 @@ class JavaManager(context: Context) {
     }
 
     private companion object {
-        /**
-         * Root Termux package. Dependencies (including the shared libraries the JDK links
-         * against) are resolved recursively from the repository index at install time.
-         */
-        const val ROOT_PACKAGE = "openjdk-21"
-
-        /** Tried in order; the first reachable mirror is used for the whole install. */
+        /** 官方源经常连不上，按顺序尝试；可在设置里锁定只用某一个。 */
         val MIRRORS = listOf(
             "https://packages.termux.dev/apt/termux-main",
             "https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main",
             "https://mirrors.ustc.edu.cn/termux/apt/termux-main",
         )
+
+        const val KEY_VARIANT = "jre_variant"
     }
 }

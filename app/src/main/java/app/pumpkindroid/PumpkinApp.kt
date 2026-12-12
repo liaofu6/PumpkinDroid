@@ -2,6 +2,7 @@ package app.pumpkindroid
 
 import android.app.Application
 import app.pumpkindroid.data.AppearanceManager
+import app.pumpkindroid.data.SourceSettings
 import app.pumpkindroid.engine.EngineManager
 import app.pumpkindroid.engine.JavaManager
 import app.pumpkindroid.server.ServerManager
@@ -24,13 +25,17 @@ class PumpkinApp : Application() {
     lateinit var updates: UpdateManager
         private set
 
+    lateinit var sources: SourceSettings
+        private set
+
     override fun onCreate() {
         super.onCreate()
         appearance = AppearanceManager(this)
-        engine = EngineManager(this)
+        sources = SourceSettings(this)
+        engine = EngineManager(this, sources)
         java = JavaManager(this)
         servers = ServerManager(this, engine, java)
-        updates = UpdateManager(this, "liaofu6/PumpkinDroid")
+        updates = UpdateManager(this, "liaofu6/PumpkinDroid", sources)
         engine.refresh()
         java.refreshVersions()
         updates.checkSilently()

@@ -53,6 +53,7 @@ import app.pumpkindroid.data.Accents
 import app.pumpkindroid.data.Appearance
 import app.pumpkindroid.data.BackgroundPreset
 import app.pumpkindroid.data.Backgrounds
+import app.pumpkindroid.data.SourceMode
 import app.pumpkindroid.data.ThemeMode
 import app.pumpkindroid.update.UpdateState
 
@@ -70,6 +71,8 @@ fun SettingsScreen(
     onBackgroundVideo: (String?) -> Unit,
     onScrim: (Float) -> Unit,
     onClearBackdrop: () -> Unit,
+    sourceMode: SourceMode,
+    onSourceMode: (SourceMode) -> Unit,
 ) {
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -182,6 +185,28 @@ fun SettingsScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
+                }
+
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    "下载源",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    sourceMode.blurb,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SourceMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = sourceMode == mode,
+                            onClick = { onSourceMode(mode) },
+                            label = { Text(mode.label) },
+                        )
+                    }
                 }
             }
         }
