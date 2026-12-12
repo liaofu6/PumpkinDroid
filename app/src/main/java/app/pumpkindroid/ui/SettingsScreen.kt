@@ -20,19 +20,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pumpkindroid.data.AccentPreset
@@ -52,7 +61,9 @@ fun SettingsScreen(
     onThemeMode: (ThemeMode) -> Unit,
     onCheckUpdate: () -> Unit,
     onDownloadUpdate: () -> Unit,
+    onCustomBackground: (Int?) -> Unit,
 ) {
+    var showCustom by remember { mutableStateOf(false) }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -176,7 +187,7 @@ fun SettingsScreen(
             SectionCard {
                 Text("背景", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "浅色背景配深色文字，深色模式会自动使用对应的深色底",
+                    "选预设，或自己调一个颜色；文字颜色会跟着背景明暗自动适配",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -186,7 +197,8 @@ fun SettingsScreen(
                         row.forEach { preset ->
                             BackgroundSwatch(
                                 preset = preset,
-                                selected = appearance.backgroundId == preset.id,
+                                selected = appearance.customBackground == null &&
+                                    appearance.backgroundId == preset.id,
                                 modifier = Modifier.weight(1f),
                                 onClick = { onBackground(preset.id) },
                             )
@@ -195,6 +207,14 @@ fun SettingsScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                 }
+                Spacer(Modifier.height(4.dp))
+                CustomBackgroundRow(
+                    selected = appearance.customBackground != null,
+                    swatch = appearance.customBackground?.let { Color(it) }
+                        ?: Color(0xFFBFD8C2),
+                    onClick = { showCustom = true },
+                    onClear = { onCustomBackground(null) },
+                )
             }
         }
 
@@ -253,7 +273,10 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "当前：${appearance.accent.label} · ${appearance.background.label} · ${appearance.themeMode.label}",
+                    "当前：${appearance.accent.label} · ${
+                        if (appearance.customBackground != null) "自定义背景"
+                        else appearance.background.label
+                    } · ${appearance.themeMode.label}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -261,6 +284,164 @@ fun SettingsScreen(
         }
 
         item { Spacer(Modifier.height(16.dp)) }
+    }
+
+    if (showCustom) {
+        CustomBackgroundDialog(
+            initial = appearance.customBackground ?: 0xFFF6F1EA.toInt(),
+            onDismiss = { showCustom = false },
+            onConfirm = {
+                showCustom = false
+                onCustomBackground(it)
+            },
+        )
+    }
+}
+
+@Composable
+private fun CustomBackgroundRow(
+    selected: Boolean,
+    swatch: Color,
+    onClick: () -> Unit,
+    onClear: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .border(
+                if (selected) 3.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.outline,
+                shape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .size(24.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(swatch)
+                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            if (selected) "自定义背景（已启用）" else "自定义背景…",
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            TextButton(onClick = onClear) { Text("清除") }
+        }
+    }
+}
+
+@Composable
+private fun CustomBackgroundDialog(
+    initial: Int,
+    onDismiss: () -> Unit,
+    onConfirm: (Int) -> Unit,
+) {
+    val start = Color(initial)
+    var red by remember { mutableStateOf((start.red * 255).toInt()) }
+    var green by remember { mutableStateOf((start.green * 255).toInt()) }
+    var blue by remember { mutableStateOf((start.blue * 255).toInt()) }
+    val color = Color(red, green, blue)
+
+    fun updateFromHex(text: String) {
+        val clean = text.trim().removePrefix("#")
+        if (clean.length == 6 && clean.all { it.isDigit() || it.lowercaseChar() in 'a'..'f' }) {
+            val value = clean.toLongOrNull(16) ?: return
+            red = ((value shr 16) and 0xFF).toInt()
+            green = ((value shr 8) and 0xFF).toInt()
+            blue = (value and 0xFF).toInt()
+        }
+    }
+
+    var hex by remember {
+        mutableStateOf(String.format("#%02X%02X%02X", red, green, blue))
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("自定义背景色") },
+        text = {
+            Column {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(color)
+                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                )
+                Spacer(Modifier.height(14.dp))
+                ChannelSlider("红", red) {
+                    red = it
+                    hex = String.format("#%02X%02X%02X", red, green, blue)
+                }
+                ChannelSlider("绿", green) {
+                    green = it
+                    hex = String.format("#%02X%02X%02X", red, green, blue)
+                }
+                ChannelSlider("蓝", blue) {
+                    blue = it
+                    hex = String.format("#%02X%02X%02X", red, green, blue)
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = hex,
+                    onValueChange = {
+                        hex = it.take(7)
+                        updateFromHex(it)
+                    },
+                    label = { Text("十六进制") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "深色模式下会自动压暗成同色系的深色底。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(color.toArgb()) }) { Text("应用") }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        },
+    )
+}
+
+@Composable
+private fun ChannelSlider(label: String, value: Int, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(18.dp),
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { onChange(it.toInt().coerceIn(0, 255)) },
+            valueRange = 0f..255f,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            value.toString(),
+            style = MaterialTheme.typography.labelMedium,
+            modifier = Modifier.width(34.dp),
+        )
     }
 }
 

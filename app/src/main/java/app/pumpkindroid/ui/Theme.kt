@@ -76,36 +76,60 @@ fun PumpkinTheme(
 /** Flat, per-preset background with the chosen accent folded into the Material 3 slots. */
 private fun buildScheme(appearance: Appearance, dark: Boolean): ColorScheme {
     val accent = appearance.accent.color
-    val background = appearance.background
+    val preset = appearance.background
+    val custom = appearance.customBackground?.let { Color(it) }
+
+    val background = when {
+        custom == null && dark -> preset.darkBackground
+        custom == null -> preset.lightBackground
+        dark -> lerp(custom, Color.Black, 0.87f)
+        else -> custom
+    }
+    val surface = when {
+        custom == null && dark -> preset.darkSurface
+        custom == null -> preset.lightSurface
+        dark -> lerp(custom, Color.Black, 0.80f)
+        else -> lerp(custom, Color.White, 0.28f)
+    }
+    val variant = when {
+        custom == null && dark -> preset.darkVariant
+        custom == null -> preset.lightVariant
+        dark -> lerp(custom, Color.Black, 0.70f)
+        else -> lerp(custom, Color.Black, 0.07f)
+    }
+    val onBackground = readableOn(background)
+    val onSurface = readableOn(surface)
+    val onVariant = lerp(onSurface, background, 0.25f)
+
     return if (dark) {
         val primary = if (accent.luminance() < 0.35f) lerp(accent, Color.White, 0.35f) else accent
         DarkColors.copy(
             primary = primary,
             onPrimary = readableOn(primary),
-            primaryContainer = lerp(primary, background.darkBackground, 0.62f),
+            primaryContainer = lerp(primary, background, 0.62f),
             onPrimaryContainer = lerp(primary, Color.White, 0.72f),
-            background = background.darkBackground,
-            onBackground = Color(0xFFEDE6DF),
-            surface = background.darkSurface,
-            onSurface = Color(0xFFEDE6DF),
-            surfaceVariant = background.darkVariant,
-            onSurfaceVariant = Color(0xFFCBBFB3),
-            outline = lerp(background.darkVariant, Color(0xFF6B6259), 0.55f),
+            background = background,
+            onBackground = onBackground,
+            surface = surface,
+            onSurface = onSurface,
+            surfaceVariant = variant,
+            onSurfaceVariant = onVariant,
+            outline = lerp(variant, Color(0xFF6B6259), 0.55f),
         )
     } else {
         val primary = if (accent.luminance() > 0.58f) lerp(accent, Color(0xFF1B1512), 0.22f) else accent
         LightColors.copy(
             primary = primary,
             onPrimary = readableOn(primary),
-            primaryContainer = lerp(primary, background.lightBackground, 0.76f),
+            primaryContainer = lerp(primary, background, 0.76f),
             onPrimaryContainer = lerp(primary, Color.Black, 0.55f),
-            background = background.lightBackground,
-            onBackground = Color(0xFF1F1B17),
-            surface = background.lightSurface,
-            onSurface = Color(0xFF1F1B17),
-            surfaceVariant = background.lightVariant,
-            onSurfaceVariant = Color(0xFF514539),
-            outline = lerp(background.lightVariant, Color(0xFF8A7A6A), 0.45f),
+            background = background,
+            onBackground = onBackground,
+            surface = surface,
+            onSurface = onSurface,
+            surfaceVariant = variant,
+            onSurfaceVariant = onVariant,
+            outline = lerp(variant, Color(0xFF8A7A6A), 0.45f),
         )
     }
 }

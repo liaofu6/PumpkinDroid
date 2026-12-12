@@ -212,6 +212,7 @@ fun App() {
                     onThemeMode = { app.appearance.setThemeMode(it) },
                     onCheckUpdate = { app.updates.check() },
                     onDownloadUpdate = { app.updates.download() },
+                    onCustomBackground = { app.appearance.setCustomBackground(it) },
                 )
             }
         }

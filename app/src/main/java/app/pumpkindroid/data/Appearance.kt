@@ -94,6 +94,8 @@ data class Appearance(
     val accentId: String = Accents.all.first().id,
     val backgroundId: String = Backgrounds.all.first().id,
     val themeMode: ThemeMode = ThemeMode.System,
+    /** 用户自选的背景色（ARGB），为空时使用预设背景。 */
+    val customBackground: Int? = null,
 ) {
     val accent: AccentPreset get() = Accents.byId(accentId)
     val background: BackgroundPreset get() = Backgrounds.byId(backgroundId)
@@ -111,8 +113,16 @@ class AppearanceManager(context: Context) {
     }
 
     fun setBackground(id: String) {
-        prefs.edit().putString(KEY_BACKGROUND, id).apply()
-        _state.update { it.copy(backgroundId = id) }
+        prefs.edit().putString(KEY_BACKGROUND, id).remove(KEY_CUSTOM).apply()
+        _state.update { it.copy(backgroundId = id, customBackground = null) }
+    }
+
+    /** 传入 null 表示恢复使用预设背景。 */
+    fun setCustomBackground(argb: Int?) {
+        val editor = prefs.edit()
+        if (argb == null) editor.remove(KEY_CUSTOM) else editor.putInt(KEY_CUSTOM, argb)
+        editor.apply()
+        _state.update { it.copy(customBackground = argb) }
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -126,11 +136,13 @@ class AppearanceManager(context: Context) {
         themeMode = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_MODE, ThemeMode.System.name)!!)
         }.getOrDefault(ThemeMode.System),
+        customBackground = prefs.getInt(KEY_CUSTOM, 0).takeIf { it != 0 },
     )
 
     private companion object {
         const val KEY_ACCENT = "accent"
         const val KEY_BACKGROUND = "background"
         const val KEY_MODE = "theme_mode"
+        const val KEY_CUSTOM = "custom_background"
     }
 }
