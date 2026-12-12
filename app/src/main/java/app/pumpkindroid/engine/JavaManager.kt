@@ -410,7 +410,11 @@ class JavaManager(context: Context) {
     private fun resolveClosure(index: Map<String, TermuxPackage>, rootPackage: String): List<String> {
         val ordered = mutableListOf<String>()
         val seen = mutableSetOf<String>()
-        val queue = ArrayDeque<String>().apply { add(rootPackage) }
+        // libc++ 没有被写进 openjdk 的 Depends，但 libandroid-spawn 等库运行时需要 libc++_shared.so
+        val queue = ArrayDeque<String>().apply {
+            add(rootPackage)
+            EXTRA_PACKAGES.forEach { add(it) }
+        }
         while (queue.isNotEmpty()) {
             val name = queue.removeFirst()
             if (!seen.add(name)) continue
@@ -557,6 +561,9 @@ class JavaManager(context: Context) {
 
         /** 服务端用不到声音，跳过音频插件可少下十几 MB。 */
         val SKIP_PACKAGES = setOf("alsa-plugins", "pulseaudio")
+
+        /** Termux 基础环境默认有、但不会出现在 openjdk 依赖里的包。 */
+        val EXTRA_PACKAGES = listOf("libc++", "libandroid-support")
 
         const val KEY_VARIANT = "jre_variant"
     }

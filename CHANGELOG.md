@@ -9,6 +9,12 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.8.2 — 2026-12-12
+
+**Fixed**
+
+- Java runtime install failed with `dlopen failed: library "libc++_shared.so" not found`. The `libc++` and `libandroid-support` packages are not listed in openjdk's dependencies, so they are now installed explicitly.
+
 ### 0.8.1 — 2026-12-12
 
 **Changed**
@@ -113,6 +119,12 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.8.2 — 2026-12-12
+
+**修复**
+
+- Java 运行时安装报 `dlopen failed: library "libc++_shared.so" not found`：openjdk 的依赖里没有列出 `libc++` 和 `libandroid-support`，现在显式安装。
 
 ### 0.8.1 — 2026-12-12
 
