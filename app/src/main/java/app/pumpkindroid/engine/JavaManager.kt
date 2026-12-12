@@ -5,6 +5,11 @@ import app.pumpkindroid.data.Loc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +31,7 @@ data class JavaState(
     val jreProgress: Float = 0f,
     val jreStatus: String = "",
     val jreDetail: String = "",
+    val jreSpeed: String = "",
     val variant: Int = 21,
     val installedVariant: Int? = null,
     val versions: List<VanillaVersion> = emptyList(),
@@ -213,21 +219,40 @@ class JavaManager(context: Context) {
                 jreRoot.mkdirs()
 
                 val totalBytes = installOrder.sumOf { packages.getValue(it).size }.coerceAtLeast(1L)
-                var doneBytes = 0L
-                installOrder.forEach { name ->
-                    val pkg = packages.getValue(name)
-                    _state.update { it.copy(jreStatus = Loc.t("java.downloadingPkg", name), jreProgress = (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)) }
-                    val deb = File(cacheRoot, "$name.deb")
-                    download("$activeBase/${pkg.path}", deb) { fraction ->
-                        val overall = (doneBytes + (pkg.size * fraction).toLong()).toFloat() / totalBytes
-                        _state.update { it.copy(jreProgress = overall.coerceIn(0f, 1f)) }
+                val doneBytes = java.util.concurrent.atomic.AtomicLong(0)
+                val startedAt = System.currentTimeMillis()
+                val base = activeBase
+
+                // 并发下载+解包，最多 3 个同时进行；主包通常最大，放前面先跑起来
+                installOrder.sortedByDescending { packages.getValue(it).size }
+                    .chunked(3)
+                    .forEach { chunk ->
+                        chunk.map { name ->
+                            async(Dispatchers.IO) {
+                                val pkg = packages.getValue(name)
+                                val deb = File(cacheRoot, "$name.deb")
+                                download("$base/${pkg.path}", deb) { fraction ->
+                                    val downloaded = (pkg.size * fraction).toLong()
+                                    val prior = doneBytes.get()
+                                    val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
+                                    val speed = if (elapsed > 2) prior / elapsed / 1024 / 1024 else 0.0
+                                    _state.update {
+                                        it.copy(
+                                            jreStatus = Loc.t("java.downloadingPkg", name),
+                                            jreProgress = ((prior + downloaded).toFloat() / totalBytes).coerceIn(0f, 1f),
+                                            jreSpeed = if (speed > 0) String.format("%.2f MB/s", speed) else "",
+                                        )
+                                    }
+                                }
+                                doneBytes.addAndGet(pkg.size)
+                                DebExtractor.extract(deb, jreRoot)
+                                deb.delete()
+                                _state.update {
+                                    it.copy(jreProgress = (doneBytes.get().toFloat() / totalBytes).coerceIn(0f, 1f))
+                                }
+                            }
+                        }.awaitAll()
                     }
-                    _state.update { it.copy(jreStatus = Loc.t("java.extractingPkg", name)) }
-                    DebExtractor.extract(deb, jreRoot)
-                    doneBytes += pkg.size
-                    deb.delete()
-                    _state.update { it.copy(jreProgress = (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)) }
-                }
 
                 makeExecutable(File(jreRoot, "bin"))
                 makeExecutable(File(jreRoot, "lib"))
@@ -332,23 +357,31 @@ class JavaManager(context: Context) {
     }
 
     /** Package name -> path, size and dependencies from Termux's Packages index. */
-    private fun fetchPackageIndex(): Map<String, TermuxPackage> {
-        val indexPath = "dists/stable/main/binary-aarch64/Packages.gz"
-        var lastError: Exception? = null
-        for (base in MIRRORS) {
-            try {
-                val conn = open("$base/$indexPath")
-                val text = GZIPInputStream(conn.inputStream).bufferedReader().use { it.readText() }
-                val parsed = parseIndex(text)
-                if (parsed.isEmpty()) error("索引为空")
-                activeBase = base
-                return parsed
-            } catch (e: Exception) {
-                lastError = e
-                log("软件源 $base 不可用：${e.message}")
+    private suspend fun fetchPackageIndex(): Map<String, TermuxPackage> {
+        val base = pickFastestMirror()
+        log("选用软件源：$base")
+        val conn = open("$base/$INDEX_PATH")
+        val text = GZIPInputStream(conn.inputStream).bufferedReader().use { it.readText() }
+        val parsed = parseIndex(text)
+        if (parsed.isEmpty()) error("索引为空")
+        activeBase = base
+        return parsed
+    }
+
+    /** 并行探测各镜像，谁先响应就用谁，避免卡在连不上的官方源上。 */
+    private suspend fun pickFastestMirror(): String = coroutineScope {
+        val channel = kotlinx.coroutines.channels.Channel<String>(MIRRORS.size)
+        MIRRORS.forEach { base ->
+            launch(Dispatchers.IO) {
+                val ok = runCatching {
+                    open("$base/$INDEX_PATH").inputStream.close()
+                }.isSuccess
+                if (ok) channel.trySend(base)
             }
         }
-        throw lastError ?: IllegalStateException("没有可用的软件源")
+        val chosen = withTimeoutOrNull(10_000) { channel.receive() } ?: MIRRORS.first()
+        channel.close()
+        chosen
     }
 
     private fun parseIndex(text: String): Map<String, TermuxPackage> {
@@ -381,6 +414,7 @@ class JavaManager(context: Context) {
         while (queue.isNotEmpty()) {
             val name = queue.removeFirst()
             if (!seen.add(name)) continue
+            if (name in SKIP_PACKAGES) continue
             val pkg = index[name] ?: continue
             ordered += name
             pkg.depends.forEach { queue.addLast(it) }
@@ -478,7 +512,7 @@ class JavaManager(context: Context) {
         var lastPublished = 0f
         conn.inputStream.use { input ->
             target.outputStream().use { output ->
-                val buffer = ByteArray(128 * 1024)
+                val buffer = ByteArray(256 * 1024)
                 while (true) {
                     val read = input.read(buffer)
                     if (read < 0) break
@@ -512,12 +546,17 @@ class JavaManager(context: Context) {
     }
 
     private companion object {
-        /** 官方源经常连不上，按顺序尝试；可在设置里锁定只用某一个。 */
+        /** 官方源经常连不上，按顺序尝试；国内源排在前面，实际会并行探测取最快。 */
         val MIRRORS = listOf(
-            "https://packages.termux.dev/apt/termux-main",
             "https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main",
             "https://mirrors.ustc.edu.cn/termux/apt/termux-main",
+            "https://packages.termux.dev/apt/termux-main",
         )
+
+        const val INDEX_PATH = "dists/stable/main/binary-aarch64/Packages.gz"
+
+        /** 服务端用不到声音，跳过音频插件可少下十几 MB。 */
+        val SKIP_PACKAGES = setOf("alsa-plugins", "pulseaudio")
 
         const val KEY_VARIANT = "jre_variant"
     }

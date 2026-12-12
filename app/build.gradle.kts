@@ -15,8 +15,8 @@ android {
         // for apps targeting API 29+. The Pumpkin engine is downloaded at runtime and launched
         // from there, so this app is meant to be sideloaded rather than published on Play.
         targetSdk = 28
-        versionCode = 14
-        versionName = "0.8.0"
+        versionCode = 15
+        versionName = "0.8.1"
     }
 
     buildTypes {

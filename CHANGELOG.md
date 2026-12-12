@@ -9,6 +9,13 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.8.1 — 2026-12-12
+
+**Changed**
+
+- Java runtime install is much faster: mirrors are probed in parallel and the first responding one is used, packages download and extract three at a time, and the audio plugins are skipped (about 15 MB less).
+- Download buffer raised to 256 KB and the Java screen now shows the current download speed.
+
 ### 0.8.0 — 2026-12-12
 
 **Added**
@@ -106,6 +113,13 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.8.1 — 2026-12-12
+
+**变更**
+
+- Java 运行时安装明显变快：并行探测镜像取最快的一个、最多三个包同时下载解包、跳过用不到的声音插件（少下约 15 MB）。
+- 下载缓冲提升到 256 KB，引擎页会显示当前下载速度。
 
 ### 0.8.0 — 2026-12-12
 

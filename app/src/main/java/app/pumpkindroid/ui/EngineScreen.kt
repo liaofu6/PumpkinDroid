@@ -299,7 +299,10 @@ fun EngineScreen(
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        "${(javaState.jreProgress * 100).toInt()}%",
+                        buildString {
+                            append("${(javaState.jreProgress * 100).toInt()}%")
+                            if (javaState.jreSpeed.isNotBlank()) append(" · ${javaState.jreSpeed}")
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
