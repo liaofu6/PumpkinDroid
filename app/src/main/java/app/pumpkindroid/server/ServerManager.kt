@@ -3,6 +3,7 @@ package app.pumpkindroid.server
 import android.app.ActivityManager
 import android.content.Context
 import app.pumpkindroid.data.EngineKind
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.service.ServerService
@@ -94,9 +95,9 @@ class ServerManager(
         _profiles.update { list -> list.map { if (it.id == profile.id) profile else it } }
         saveProfiles()
         _notice.value = if (_states.value[profile.id]?.isActive == true) {
-            "参数已保存，重启服务器后生效"
+            Loc.t("msg.paramsSavedRestart")
         } else {
-            "参数已保存"
+            Loc.t("msg.paramsSaved")
         }
     }
 
@@ -122,31 +123,31 @@ class ServerManager(
             other.id != id && _states.value[other.id]?.isActive == true
         }
         if (busy != null) {
-            _notice.value = "「${busy.name}」正在运行。当前版本一次只能运行一个服务器，请先停止它。"
+            _notice.value = Loc.t("msg.busyServer", busy.name)
             return
         }
 
         val launchSpec = when (profile.engineKind) {
             EngineKind.Pumpkin -> {
                 if (!engine.supported) {
-                    _notice.value = "官方 Android 构建只支持 arm64 设备。"
+                    _notice.value = Loc.t("msg.onlyArm64")
                     return
                 }
                 val installed = engine.resolve(profile.engineId)
                 if (installed == null) {
-                    _notice.value = "还没有下载 Pumpkin 引擎，请先到「引擎」页下载。"
+                    _notice.value = Loc.t("msg.needEngine")
                     return
                 }
                 LaunchSpec.Pumpkin(installed.file)
             }
             EngineKind.Java -> {
                 if (!javaManager.isJreReady() || !javaManager.javaBin.isFile) {
-                    _notice.value = "还没有安装 Java 运行时，请先到「引擎」页下载（约 110 MB）。"
+                    _notice.value = Loc.t("msg.needJre")
                     return
                 }
                 val jar = javaManager.jarFile(profile.javaJar)
                 if (jar == null) {
-                    _notice.value = "还没有下载原版服务端 jar，请先到「引擎」页选择版本下载。"
+                    _notice.value = Loc.t("msg.needJar")
                     return
                 }
                 LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar, javaManager.libraryPath())
@@ -202,10 +203,10 @@ class ServerManager(
         history.addLast(now)
         while (history.isNotEmpty() && now - history.first() > FIVE_MINUTES) history.removeFirst()
         if (history.size > MAX_AUTO_RESTARTS) {
-            appendLog(profile.id, "✖ 5 分钟内崩溃 $MAX_AUTO_RESTARTS 次以上，不再自动重启")
+            appendLog(profile.id, Loc.t("msg.crashLimit", MAX_AUTO_RESTARTS))
             return
         }
-        appendLog(profile.id, "↻ 崩溃检测到，5 秒后自动重启（${history.size}/$MAX_AUTO_RESTARTS）")
+        appendLog(profile.id, Loc.t("msg.autoRestarting", history.size, MAX_AUTO_RESTARTS))
         scope.launch {
             delay(5000)
             if (_states.value[profile.id]?.isActive != true) start(profile.id)

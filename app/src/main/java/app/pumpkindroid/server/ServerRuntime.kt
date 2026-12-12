@@ -1,6 +1,7 @@
 package app.pumpkindroid.server
 
 import android.content.Context
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.data.Status
@@ -68,7 +69,7 @@ class ServerRuntime(
         warnedMemory.set(false)
         state = RuntimeState(status = Status.Starting, startedAt = System.currentTimeMillis())
         onState(state)
-        onLog("▶ 启动「${profile.name}」，Java 端口 ${profile.port}")
+        onLog(Loc.t("msg.starting", profile.name, profile.port))
         scope.launch { run() }
     }
 
@@ -80,7 +81,7 @@ class ServerRuntime(
         val started = try {
             spawn()
         } catch (e: Exception) {
-            finish(crashed = true, error = "启动失败：${e.message}")
+            finish(crashed = true, error = Loc.t("msg.startFailed", e.message ?: ""))
             return@withContext
         }
         process = started
@@ -97,7 +98,7 @@ class ServerRuntime(
         watcher.cancel()
 
         val crashed = !stopping && exitCode != 0
-        finish(crashed = crashed, error = if (crashed) "进程退出码 $exitCode" else null)
+        finish(crashed = crashed, error = if (crashed) "exit code $exitCode" else null)
     }
 
     private fun finish(crashed: Boolean, error: String?) {
@@ -110,9 +111,9 @@ class ServerRuntime(
             players = 0,
         )
         onState(state)
-        onLog(if (crashed) "✖ 服务器已退出：${error ?: "未知原因"}" else "■ 服务器已停止")
+        onLog(if (crashed) Loc.t("msg.exited", error ?: "?") else Loc.t("msg.stopped"))
         if (crashed && launch is LaunchSpec.Java) {
-            onLog("ℹ 若是较新的服务端，可能要求更高的 Java 版本，可到「引擎」页切换 Java 25 重新安装后重试")
+            onLog(Loc.t("msg.javaHint"))
         }
         onExit(crashed)
     }
@@ -123,7 +124,7 @@ class ServerRuntime(
         stopping = true
         state = state.copy(status = Status.Stopping)
         onState(state)
-        onLog("■ 正在停止服务器…")
+        onLog(Loc.t("msg.stopping"))
         scope.launch(Dispatchers.IO) {
             runCatching {
                 writer?.let {
@@ -132,7 +133,7 @@ class ServerRuntime(
                 }
             }
             if (!running.waitFor(20, TimeUnit.SECONDS)) {
-                onLog("⚠ 20 秒内未退出，强制结束")
+                onLog(Loc.t("msg.killTimeout"))
                 running.destroyForcibly()
             }
         }
@@ -202,7 +203,7 @@ class ServerRuntime(
                 state = state.copy(memoryMb = memory)
                 onState(state)
                 if (memory > profile.memoryLimitMb && warnedMemory.compareAndSet(false, true)) {
-                    onLog("⚠ 内存占用 ${memory} MB，已超过设定上限 ${profile.memoryLimitMb} MB")
+                    onLog(Loc.t("msg.memoryWarn", memory, profile.memoryLimitMb))
                 }
             }
         }
@@ -280,9 +281,9 @@ class ServerRuntime(
                     put("LANG", "C.UTF-8")
                 }
             }
-        onLog("ℹ 使用 Java 运行时：${spec.javaBin.absolutePath}")
-        onLog("ℹ JAVA_HOME=${spec.javaHome.absolutePath}")
-        onLog("ℹ LD_LIBRARY_PATH=${spec.libraryPath}")
+        onLog(Loc.t("msg.javaRuntime", spec.javaBin.absolutePath))
+        onLog("JAVA_HOME=${spec.javaHome.absolutePath}")
+        onLog("LD_LIBRARY_PATH=${spec.libraryPath}")
         return startWithLinkerFallback(builder, spec.javaBin.absolutePath)
     }
 
@@ -296,7 +297,7 @@ class ServerRuntime(
         } catch (e: Exception) {
             val linker = listOf("/system/bin/linker64", "/system/bin/linker")
                 .firstOrNull { File(it).exists() } ?: throw e
-            onLog("ℹ 直接启动被系统拦截，改用 $linker 启动")
+            onLog(Loc.t("msg.directLaunchBlocked", linker))
             ProcessBuilder(listOf(linker, executable) + builder.command().drop(1))
                 .directory(dir)
                 .redirectErrorStream(true)

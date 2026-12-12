@@ -22,8 +22,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -53,6 +53,8 @@ import app.pumpkindroid.data.Accents
 import app.pumpkindroid.data.Appearance
 import app.pumpkindroid.data.BackgroundPreset
 import app.pumpkindroid.data.Backgrounds
+import app.pumpkindroid.data.Lang
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceMode
 import app.pumpkindroid.data.ThemeMode
 import app.pumpkindroid.update.UpdateState
@@ -61,6 +63,8 @@ import app.pumpkindroid.update.UpdateState
 fun SettingsScreen(
     appearance: Appearance,
     update: UpdateState,
+    sourceMode: SourceMode,
+    lang: Lang,
     onAccent: (String) -> Unit,
     onBackground: (String) -> Unit,
     onThemeMode: (ThemeMode) -> Unit,
@@ -71,8 +75,8 @@ fun SettingsScreen(
     onBackgroundVideo: (String?) -> Unit,
     onScrim: (Float) -> Unit,
     onClearBackdrop: () -> Unit,
-    sourceMode: SourceMode,
     onSourceMode: (SourceMode) -> Unit,
+    onLang: (Lang) -> Unit,
 ) {
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -98,6 +102,7 @@ fun SettingsScreen(
         }
     }
     var showCustom by remember { mutableStateOf(false) }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(16.dp),
@@ -106,29 +111,30 @@ fun SettingsScreen(
         item {
             Column {
                 Text(
-                    "设置",
+                    Loc.t("settings.title"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "软件更新与界面外观",
+                    Loc.t("settings.subtitle"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
+        // 软件更新
         item {
             SectionCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "软件更新",
+                            Loc.t("settings.update"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "当前版本 ${update.currentVersion.ifBlank { "未知" }}",
+                            Loc.t("settings.currentVersion", update.currentVersion.ifBlank { "?" }),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -137,7 +143,7 @@ fun SettingsScreen(
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     } else {
                         OutlinedButton(onClick = onCheckUpdate, enabled = !update.downloading) {
-                            Text("检查更新")
+                            Text(Loc.t("settings.check"))
                         }
                     }
                 }
@@ -145,7 +151,7 @@ fun SettingsScreen(
                 if (update.available) {
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "发现新版本 ${update.latestVersion}",
+                        Loc.t("settings.newVersion", update.latestVersion ?: ""),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.primary,
@@ -163,9 +169,15 @@ fun SettingsScreen(
                     Button(onClick = onDownloadUpdate, enabled = !update.downloading) {
                         Text(
                             when {
-                                update.downloading -> "下载中 ${(update.progress * 100).toInt()}%"
-                                update.assetSize > 0 -> "下载并安装（${formatSize(update.assetSize)}）"
-                                else -> "下载并安装"
+                                update.downloading -> Loc.t(
+                                    "settings.downloadingPct",
+                                    (update.progress * 100).toInt(),
+                                )
+                                update.assetSize > 0 -> Loc.t(
+                                    "settings.downloadInstallSize",
+                                    formatSize(update.assetSize),
+                                )
+                                else -> Loc.t("settings.downloadInstall")
                             }
                         )
                     }
@@ -189,12 +201,18 @@ fun SettingsScreen(
 
                 Spacer(Modifier.height(14.dp))
                 Text(
-                    "下载源",
+                    Loc.t("settings.source"),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    sourceMode.blurb,
+                    Loc.t(
+                        when (sourceMode) {
+                            SourceMode.Auto -> "source.autoBlurb"
+                            SourceMode.GitHub -> "source.githubBlurb"
+                            SourceMode.Mirror -> "source.mirrorBlurb"
+                        }
+                    ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -204,25 +222,78 @@ fun SettingsScreen(
                         FilterChip(
                             selected = sourceMode == mode,
                             onClick = { onSourceMode(mode) },
-                            label = { Text(mode.label) },
+                            label = {
+                                Text(
+                                    Loc.t(
+                                        when (mode) {
+                                            SourceMode.Auto -> "source.auto"
+                                            SourceMode.GitHub -> "source.github"
+                                            SourceMode.Mirror -> "source.mirror"
+                                        }
+                                    )
+                                )
+                            },
                         )
                     }
                 }
             }
         }
 
+        // 界面语言
         item {
             SectionCard {
-                Text("背景图片 / 视频", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "从手机里选一张图或一段视频铺满整个界面，视频静音循环播放；上方遮罩会自动压暗，保证文字看得清",
+                    Loc.t("settings.language"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    Loc.t("settings.languageHint"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Lang.entries.forEach { item ->
+                        FilterChip(
+                            selected = lang == item,
+                            onClick = { onLang(item) },
+                            label = {
+                                Text(
+                                    when (item) {
+                                        Lang.System -> Loc.t("lang.system")
+                                        Lang.Chinese -> Loc.t("lang.zh")
+                                        Lang.English -> Loc.t("lang.en")
+                                    }
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        // 背景图片 / 视频
+        item {
+            SectionCard {
+                Text(
+                    Loc.t("settings.media"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    Loc.t("settings.mediaHint"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { imagePicker.launch(arrayOf("image/*")) }) { Text("选择图片") }
-                    OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }) { Text("选择视频") }
+                    Button(onClick = { imagePicker.launch(arrayOf("image/*")) }) {
+                        Text(Loc.t("settings.pickImage"))
+                    }
+                    OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }) {
+                        Text(Loc.t("settings.pickVideo"))
+                    }
                 }
                 val usingImage = appearance.backgroundImage != null
                 val usingVideo = appearance.backgroundVideo != null
@@ -230,17 +301,17 @@ fun SettingsScreen(
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (usingImage) "当前使用背景图片" else "当前使用背景视频",
+                            if (usingImage) Loc.t("settings.usingImage") else Loc.t("settings.usingVideo"),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onClearBackdrop) { Text("清除") }
+                        TextButton(onClick = onClearBackdrop) { Text(Loc.t("action.clear")) }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "遮罩浓度 ${(appearance.scrimAlpha * 100).toInt()}%",
+                    Loc.t("settings.scrim", (appearance.scrimAlpha * 100).toInt()),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -250,18 +321,23 @@ fun SettingsScreen(
                     valueRange = 0f..0.95f,
                 )
                 Text(
-                    "调高更清楚、调低更能看到背景；看不清文字就往右拉。",
+                    Loc.t("settings.scrimHint"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
+        // 主色调
         item {
             SectionCard {
-                Text("主色调", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "按钮、图标和强调文字的配色",
+                    Loc.t("settings.accent"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    Loc.t("settings.accentHint"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -285,11 +361,16 @@ fun SettingsScreen(
             }
         }
 
+        // 背景预设
         item {
             SectionCard {
-                Text("背景", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "选预设，或自己调一个颜色；文字颜色会跟着背景明暗自动适配",
+                    Loc.t("settings.background"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    Loc.t("settings.backgroundHint"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -312,33 +393,50 @@ fun SettingsScreen(
                 Spacer(Modifier.height(4.dp))
                 CustomBackgroundRow(
                     selected = appearance.customBackground != null,
-                    swatch = appearance.customBackground?.let { Color(it) }
-                        ?: Color(0xFFBFD8C2),
+                    swatch = appearance.customBackground?.let { Color(it) } ?: Color(0xFFBFD8C2),
                     onClick = { showCustom = true },
                     onClear = { onCustomBackground(null) },
                 )
             }
         }
 
+        // 显示模式
         item {
             SectionCard {
-                Text("显示模式", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    Loc.t("settings.displayMode"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ThemeMode.entries.forEach { mode ->
                         FilterChip(
                             selected = appearance.themeMode == mode,
                             onClick = { onThemeMode(mode) },
-                            label = { Text(mode.label) },
+                            label = {
+                                Text(
+                                    when (mode) {
+                                        ThemeMode.System -> Loc.t("lang.system")
+                                        ThemeMode.Light -> Loc.t("mode.light")
+                                        ThemeMode.Dark -> Loc.t("mode.dark")
+                                    }
+                                )
+                            },
                         )
                     }
                 }
             }
         }
 
+        // 预览
         item {
             SectionCard {
-                Text("预览", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    Loc.t("settings.preview"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.height(12.dp))
                 Row(
                     Modifier
@@ -356,13 +454,13 @@ fun SettingsScreen(
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(
-                            "主色容器",
+                            Loc.t("settings.previewBoxTitle"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
                         Text(
-                            "卡片与文字的对比示例",
+                            Loc.t("settings.previewBoxBody"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                         )
@@ -370,15 +468,18 @@ fun SettingsScreen(
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { }) { Text("示例按钮") }
-                    OutlinedButton(onClick = { }) { Text("次要按钮") }
+                    Button(onClick = { }) { Text(Loc.t("settings.sampleButton")) }
+                    OutlinedButton(onClick = { }) { Text(Loc.t("settings.sampleSecondary")) }
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "当前：${appearance.accent.label} · ${
-                        if (appearance.customBackground != null) "自定义背景"
-                        else appearance.background.label
-                    } · ${appearance.themeMode.label}",
+                    Loc.t(
+                        "settings.current",
+                        Loc.t("accent.${appearance.accentId}"),
+                        if (appearance.customBackground != null) Loc.t("settings.customBgName")
+                        else Loc.t("bg.${appearance.backgroundId}"),
+                        appearance.themeMode.label,
+                    ),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -416,8 +517,7 @@ private fun CustomBackgroundRow(
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(
                 if (selected) 3.dp else 1.dp,
-                if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline,
+                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 shape,
             )
             .clickable(onClick = onClick)
@@ -433,13 +533,13 @@ private fun CustomBackgroundRow(
         )
         Spacer(Modifier.width(10.dp))
         Text(
-            if (selected) "自定义背景（已启用）" else "自定义背景…",
+            if (selected) Loc.t("settings.customBgOn") else Loc.t("settings.customBg"),
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             modifier = Modifier.weight(1f),
         )
         if (selected) {
-            TextButton(onClick = onClear) { Text("清除") }
+            TextButton(onClick = onClear) { Text(Loc.t("action.clear")) }
         }
     }
 }
@@ -466,13 +566,11 @@ private fun CustomBackgroundDialog(
         }
     }
 
-    var hex by remember {
-        mutableStateOf(String.format("#%02X%02X%02X", red, green, blue))
-    }
+    var hex by remember { mutableStateOf(String.format("#%02X%02X%02X", red, green, blue)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("自定义背景色") },
+        title = { Text(Loc.t("settings.customBgTitle")) },
         text = {
             Column {
                 Box(
@@ -484,15 +582,15 @@ private fun CustomBackgroundDialog(
                         .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
                 )
                 Spacer(Modifier.height(14.dp))
-                ChannelSlider("红", red) {
+                ChannelSlider(Loc.t("settings.red"), red) {
                     red = it
                     hex = String.format("#%02X%02X%02X", red, green, blue)
                 }
-                ChannelSlider("绿", green) {
+                ChannelSlider(Loc.t("settings.green"), green) {
                     green = it
                     hex = String.format("#%02X%02X%02X", red, green, blue)
                 }
-                ChannelSlider("蓝", blue) {
+                ChannelSlider(Loc.t("settings.blue"), blue) {
                     blue = it
                     hex = String.format("#%02X%02X%02X", red, green, blue)
                 }
@@ -503,23 +601,23 @@ private fun CustomBackgroundDialog(
                         hex = it.take(7)
                         updateFromHex(it)
                     },
-                    label = { Text("十六进制") },
+                    label = { Text(Loc.t("settings.hex")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "深色模式下会自动压暗成同色系的深色底。",
+                    Loc.t("settings.darkDerive"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(color.toArgb()) }) { Text("应用") }
+            TextButton(onClick = { onConfirm(color.toArgb()) }) { Text(Loc.t("settings.apply")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(Loc.t("action.cancel")) }
         },
     )
 }
@@ -585,7 +683,7 @@ private fun AccentSwatch(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            preset.label,
+            Loc.t("accent.${preset.id}"),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -617,7 +715,7 @@ private fun BackgroundSwatch(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                preset.label,
+                Loc.t("bg.${preset.id}"),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = Color(0xFF1F1B17),

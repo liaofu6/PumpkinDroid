@@ -2,6 +2,7 @@ package app.pumpkindroid
 
 import android.app.Application
 import app.pumpkindroid.data.AppearanceManager
+import app.pumpkindroid.data.LanguageManager
 import app.pumpkindroid.data.SourceSettings
 import app.pumpkindroid.engine.EngineManager
 import app.pumpkindroid.engine.JavaManager
@@ -28,9 +29,13 @@ class PumpkinApp : Application() {
     lateinit var sources: SourceSettings
         private set
 
+    lateinit var language: LanguageManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         appearance = AppearanceManager(this)
+        language = LanguageManager(this)
         sources = SourceSettings(this)
         engine = EngineManager(this, sources)
         java = JavaManager(this)

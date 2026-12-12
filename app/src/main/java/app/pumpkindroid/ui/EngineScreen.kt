@@ -33,8 +33,8 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.engine.EngineState
-import app.pumpkindroid.engine.InstalledJar
 import app.pumpkindroid.engine.JavaState
 import app.pumpkindroid.engine.RemoteEngine
 import app.pumpkindroid.engine.VanillaVersion
@@ -63,12 +63,12 @@ fun EngineScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        "引擎",
+                        Loc.t("engine.title"),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Pumpkin 官方 Android 构建，下载后保存在应用私有目录",
+                        Loc.t("engine.subtitle"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -77,7 +77,7 @@ fun EngineScreen(
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {
                     IconButton(onClick = onRefresh) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "刷新版本")
+                        Icon(Icons.Rounded.Refresh, contentDescription = Loc.t("engine.refresh"))
                     }
                 }
             }
@@ -87,14 +87,14 @@ fun EngineScreen(
             item {
                 SectionCard {
                     Text(
-                        "此设备不是 arm64",
+                        Loc.t("engine.notArm64Title"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.error,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "Pumpkin 官方只发布了 arm64 的 Android 二进制，32 位设备无法运行。",
+                        Loc.t("engine.notArm64Body"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -116,13 +116,13 @@ fun EngineScreen(
             item {
                 SectionCard {
                     Text(
-                        "尚未获取版本列表",
+                        Loc.t("engine.noVersionsTitle"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "点右上角刷新，会从 GitHub Releases 读取最新的 Android 构建。",
+                        Loc.t("engine.noVersionsBody"),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -137,12 +137,12 @@ fun EngineScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            remote.channel.label,
+                            Loc.t("engine.stable"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            remote.channel.blurb,
+                            Loc.t("engine.stableBlurb"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -155,7 +155,7 @@ fun EngineScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     if (installed) {
-                        OutlinedButton(onClick = { }, enabled = false) { Text("已安装") }
+                        OutlinedButton(onClick = { }, enabled = false) { Text(Loc.t("action.installed")) }
                     } else {
                         Button(
                             onClick = { onDownload(remote) },
@@ -163,7 +163,9 @@ fun EngineScreen(
                         ) {
                             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (downloading) "下载中" else "下载")
+                            Text(
+                                if (downloading) Loc.t("action.downloading") else Loc.t("action.download")
+                            )
                         }
                     }
                 }
@@ -186,7 +188,7 @@ fun EngineScreen(
         item {
             Spacer(Modifier.height(4.dp))
             Text(
-                "已安装",
+                Loc.t("engine.installedSection"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -195,7 +197,7 @@ fun EngineScreen(
         if (state.installed.isEmpty()) {
             item {
                 Text(
-                    "还没有安装任何引擎。",
+                    Loc.t("engine.noInstalled"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -212,7 +214,7 @@ fun EngineScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "${engine.channel.ifBlank { "自定义" }} · ${formatSize(engine.sizeBytes)}",
+                            "${if (engine.channel.isBlank()) Loc.t("engine.customChannel") else Loc.t("engine.stable")} · ${formatSize(engine.sizeBytes)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -220,7 +222,7 @@ fun EngineScreen(
                     IconButton(onClick = { onDelete(engine.id) }) {
                         Icon(
                             Icons.Rounded.Delete,
-                            contentDescription = "删除引擎",
+                            contentDescription = Loc.t("action.delete"),
                             tint = MaterialTheme.colorScheme.error,
                         )
                     }
@@ -231,29 +233,30 @@ fun EngineScreen(
         item {
             Spacer(Modifier.height(12.dp))
             Text(
-                "Java 运行时",
+                Loc.t("java.title"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "新版服务端需要更高的 Java；装好后无法启动就换一个版本重试",
+                Loc.t("java.subtitle"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(21, 25).forEach { version ->
+                    val recommended = version == 21
                     FilterChip(
                         selected = javaState.variant == version,
                         onClick = { onJreVariant(version) },
-                        label = { Text("Java $version") },
+                        label = { Text("Java $version${if (recommended) "" else " +" }") },
                     )
                 }
             }
             if (javaState.installedVariant != null && javaState.installedVariant != javaState.variant) {
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "当前已安装 Java ${javaState.installedVariant}，切换后需要重新下载安装。",
+                    Loc.t("java.mismatch", javaState.installedVariant),
                     style = MaterialTheme.typography.bodySmall,
                     color = WarnAmber,
                 )
@@ -265,7 +268,7 @@ fun EngineScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (javaState.jreReady) "已就绪" else "未安装",
+                            if (javaState.jreReady) Loc.t("java.ready") else Loc.t("java.notInstalled"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = if (javaState.jreReady) RunningGreen else MaterialTheme.colorScheme.onSurface,
@@ -273,16 +276,18 @@ fun EngineScreen(
                         Text(
                             if (javaState.jreBusy) javaState.jreStatus
                             else if (javaState.jreReady && javaState.jreDetail.isNotBlank()) javaState.jreDetail
-                            else "解包到应用私有目录，不依赖 Termux",
+                            else Loc.t("java.hint"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     if (javaState.jreReady) {
-                        OutlinedButton(onClick = onDeleteJre, enabled = !javaState.jreBusy) { Text("删除") }
+                        OutlinedButton(onClick = onDeleteJre, enabled = !javaState.jreBusy) {
+                            Text(Loc.t("action.delete"))
+                        }
                     } else {
                         Button(onClick = onDownloadJre, enabled = !javaState.jreBusy) {
-                            Text(if (javaState.jreBusy) "安装中" else "下载安装")
+                            Text(if (javaState.jreBusy) Loc.t("java.installing") else Loc.t("java.install"))
                         }
                     }
                 }
@@ -307,22 +312,22 @@ fun EngineScreen(
                 val clipboard = LocalClipboardManager.current
                 OutlinedButton(
                     onClick = {
-                        val text = diagnostics().ifBlank { "还没有安装记录" }
+                        val text = diagnostics().ifBlank { "—" }
                         clipboard.setText(AnnotatedString(text))
                     },
-                ) { Text("复制诊断信息") }
+                ) { Text(Loc.t("java.diagnostics")) }
             }
         }
 
         item {
             Spacer(Modifier.height(4.dp))
             Text(
-                "原版服务端",
+                Loc.t("vanilla.title"),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                "Mojang 官方 server.jar，红石行为与原版完全一致（生电首选）",
+                Loc.t("vanilla.subtitle"),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -331,7 +336,8 @@ fun EngineScreen(
         if (javaState.versions.isEmpty()) {
             item {
                 Text(
-                    if (javaState.checkingVersions) "正在获取版本列表…" else "点右上角刷新获取版本列表",
+                    if (javaState.checkingVersions) Loc.t("vanilla.fetching")
+                    else Loc.t("vanilla.refreshHint"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -350,7 +356,7 @@ fun EngineScreen(
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            "发布于 ${version.releaseTime}",
+                            Loc.t("vanilla.published", version.releaseTime),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -358,14 +364,14 @@ fun EngineScreen(
                     if (installed) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "已下载",
+                                Loc.t("vanilla.downloaded"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = RunningGreen,
                             )
                             IconButton(onClick = { onDeleteJar(version.id) }) {
                                 Icon(
                                     Icons.Rounded.Delete,
-                                    contentDescription = "删除 jar",
+                                    contentDescription = Loc.t("action.delete"),
                                     tint = MaterialTheme.colorScheme.error,
                                 )
                             }
@@ -377,7 +383,9 @@ fun EngineScreen(
                         ) {
                             Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (downloading) "下载中" else "下载")
+                            Text(
+                                if (downloading) Loc.t("action.downloading") else Loc.t("action.download")
+                            )
                         }
                     }
                 }
@@ -394,7 +402,7 @@ fun EngineScreen(
         item {
             Spacer(Modifier.height(8.dp))
             Text(
-                "Pumpkin 轻、省内存；Java 引擎红石准确但吃内存，8 GB 手机建议 2-4 人、视距 6。",
+                Loc.t("engine.footer"),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

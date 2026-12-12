@@ -1,6 +1,7 @@
 package app.pumpkindroid.engine
 
 import android.content.Context
+import app.pumpkindroid.data.Loc
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -188,7 +189,7 @@ class JavaManager(context: Context) {
                     checkingVersions = false,
                     versions = versions,
                     installedJars = scanJars(),
-                    message = if (versions.isEmpty()) "无法获取原版版本列表，请检查网络" else it.message,
+                    message = if (versions.isEmpty()) Loc.t("msg.noVersionList") else it.message,
                 )
             }
         }
@@ -197,7 +198,7 @@ class JavaManager(context: Context) {
     fun downloadJre() {
         if (_state.value.jreBusy) return
         scope.launch {
-            _state.update { it.copy(jreBusy = true, jreProgress = 0f, jreStatus = "读取软件源…", message = null) }
+            _state.update { it.copy(jreBusy = true, jreProgress = 0f, jreStatus = Loc.t("java.readingSource"), message = null) }
             runCatching { logFile.writeText("") }
             log("== 安装开始 ${java.util.Date()} ==")
             try {
@@ -215,13 +216,13 @@ class JavaManager(context: Context) {
                 var doneBytes = 0L
                 installOrder.forEach { name ->
                     val pkg = packages.getValue(name)
-                    _state.update { it.copy(jreStatus = "下载 $name…", jreProgress = (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)) }
+                    _state.update { it.copy(jreStatus = Loc.t("java.downloadingPkg", name), jreProgress = (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f)) }
                     val deb = File(cacheRoot, "$name.deb")
                     download("$activeBase/${pkg.path}", deb) { fraction ->
                         val overall = (doneBytes + (pkg.size * fraction).toLong()).toFloat() / totalBytes
                         _state.update { it.copy(jreProgress = overall.coerceIn(0f, 1f)) }
                     }
-                    _state.update { it.copy(jreStatus = "解包 $name…") }
+                    _state.update { it.copy(jreStatus = Loc.t("java.extractingPkg", name)) }
                     DebExtractor.extract(deb, jreRoot)
                     doneBytes += pkg.size
                     deb.delete()
@@ -243,7 +244,7 @@ class JavaManager(context: Context) {
                 log("JAVA_HOME：${javaHomeRoot.absolutePath}")
                 log("LD_LIBRARY_PATH：${libraryPath()}")
 
-                _state.update { it.copy(jreStatus = "自检中…") }
+                _state.update { it.copy(jreStatus = Loc.t("java.selfTesting")) }
                 val report = selfTest()
                 log("✔ 自检通过：$report")
                 File(jreRoot, ".ready").writeText(variant().toString())
@@ -252,7 +253,7 @@ class JavaManager(context: Context) {
                         jreBusy = false,
                         jreReady = true,
                         jreProgress = 1f,
-                        jreStatus = "已就绪",
+                        jreStatus = Loc.t("java.ready"),
                         jreDetail = report,
                         installedVariant = variant(),
                     )
@@ -266,7 +267,7 @@ class JavaManager(context: Context) {
                         jreReady = false,
                         jreStatus = "",
                         jreDetail = "",
-                        message = "JRE 安装失败：${e.message}",
+                        message = Loc.t("msg.jreInstallFailed", e.message ?: ""),
                     )
                 }
             }
@@ -298,7 +299,7 @@ class JavaManager(context: Context) {
                 }
             } catch (e: Exception) {
                 part.delete()
-                _state.update { it.copy(downloadingJar = null, message = "服务端下载失败：${e.message}") }
+                _state.update { it.copy(downloadingJar = null, message = Loc.t("msg.jarDownloadFailed", e.message ?: "")) }
             }
         }
     }
@@ -424,7 +425,7 @@ class JavaManager(context: Context) {
         val (code, output) = runJava(bin, listOf("-version"))
         log("自检退出码 $code\n$output")
         if (code != 0) {
-            error("Java 自检失败（退出码 $code）：\n${output.trim().takeLast(700)}")
+            error(Loc.t("msg.javaSelfTestFailed", code, output.trim().takeLast(700)))
         }
         return output.lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "java -version 通过"
     }

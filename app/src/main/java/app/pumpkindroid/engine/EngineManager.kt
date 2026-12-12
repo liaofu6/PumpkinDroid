@@ -2,6 +2,7 @@ package app.pumpkindroid.engine
 
 import android.content.Context
 import android.os.Build
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,7 +87,7 @@ class EngineManager(
                 it.copy(
                     checking = false,
                     remote = found,
-                    message = if (found.isEmpty()) "没有找到 Android 构建，请检查网络后重试" else null,
+                    message = if (found.isEmpty()) Loc.t("msg.noEngineBuild") else null,
                 )
             }
         }
@@ -125,10 +126,10 @@ class EngineManager(
                             }
                         }
                         val magic = part.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
-                        require(magic.contentEquals(ELF_MAGIC)) { "下载到的文件不是可执行程序" }
+                        require(magic.contentEquals(ELF_MAGIC)) { Loc.t("msg.notExecutable") }
                         val binary = File(dir, "pumpkin")
                         binary.delete()
-                        check(part.renameTo(binary)) { "无法保存引擎文件" }
+                        check(part.renameTo(binary)) { Loc.t("msg.cannotSaveEngine") }
                         binary.setExecutable(true, false)
                         File(dir, "meta.json").writeText(
                             JSONObject()
@@ -145,11 +146,16 @@ class EngineManager(
                 }
                 dir.deleteRecursively()
                 _state.update {
-                    it.copy(downloadingId = null, message = "下载失败（已尝试直连与镜像）：${lastError?.message}")
+                    it.copy(
+                        downloadingId = null,
+                        message = Loc.t("msg.downloadFailedMirror", lastError?.message ?: ""),
+                    )
                 }
             } catch (e: Exception) {
                 dir.deleteRecursively()
-                _state.update { it.copy(downloadingId = null, message = "下载失败：${e.message}") }
+                _state.update {
+                    it.copy(downloadingId = null, message = Loc.t("msg.downloadFailed", e.message ?: ""))
+                }
             }
         }
     }

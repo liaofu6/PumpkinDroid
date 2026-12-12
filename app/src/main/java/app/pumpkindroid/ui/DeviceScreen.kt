@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pumpkindroid.data.Loc
 
 @Composable
 fun DeviceScreen(host: String?, defaultMemoryMb: Int) {
@@ -47,12 +48,12 @@ fun DeviceScreen(host: String?, defaultMemoryMb: Int) {
         item {
             Column {
                 Text(
-                    "设备",
+                    Loc.t("device.title"),
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "开服前先看看这几项",
+                    Loc.t("device.subtitle"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -63,12 +64,12 @@ fun DeviceScreen(host: String?, defaultMemoryMb: Int) {
             SectionCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
-                        "后台运行",
+                        Loc.t("device.background"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        if (snapshot.ignoringBattery) "已放行" else "受限",
+                        if (snapshot.ignoringBattery) Loc.t("device.allowed") else Loc.t("device.restricted"),
                         style = MaterialTheme.typography.labelMedium,
                         color = if (snapshot.ignoringBattery) RunningGreen else WarnAmber,
                         fontWeight = FontWeight.SemiBold,
@@ -77,9 +78,9 @@ fun DeviceScreen(host: String?, defaultMemoryMb: Int) {
                 Spacer(Modifier.height(6.dp))
                 Text(
                     if (snapshot.ignoringBattery) {
-                        "系统不会因省电策略冻结应用，息屏后服务器可以继续运行。"
+                        Loc.t("device.allowedBody")
                     } else {
-                        "未关闭电池优化时，息屏后服务器可能被系统冻结，玩家会掉线。"
+                        Loc.t("device.restrictedBody")
                     },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -99,35 +100,46 @@ fun DeviceScreen(host: String?, defaultMemoryMb: Int) {
                                 context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
                             }
                         }
-                    }) { Text("关闭电池优化") }
-                    OutlinedButton(onClick = { refreshKey++ }) { Text("重新检测") }
+                    }) { Text(Loc.t("device.disableBattery")) }
+                    OutlinedButton(onClick = { refreshKey++ }) { Text(Loc.t("device.recheck")) }
                 }
             }
         }
 
         item {
             SectionCard {
-                Text("硬件", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    Loc.t("device.hardware"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.height(8.dp))
-                KeyValueRow("内存总量", formatMb(snapshot.totalRamMb))
-                KeyValueRow("当前可用", formatMb(snapshot.availableRamMb))
-                KeyValueRow("CPU 核心", "${snapshot.cores} 核")
-                KeyValueRow("系统版本", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                KeyValueRow("ABI", Build.SUPPORTED_ABIS.joinToString(", "))
-                KeyValueRow("可用存储", formatSize(snapshot.freeStorageBytes))
-                KeyValueRow("推荐内存上限", "${defaultMemoryMb} MB")
+                KeyValueRow(Loc.t("device.totalRam"), formatMb(snapshot.totalRamMb))
+                KeyValueRow(Loc.t("device.availableRam"), formatMb(snapshot.availableRamMb))
+                KeyValueRow(Loc.t("device.cores"), Loc.t("device.coresValue", snapshot.cores))
+                KeyValueRow(
+                    Loc.t("device.system"),
+                    "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
+                )
+                KeyValueRow(Loc.t("device.abi"), Build.SUPPORTED_ABIS.joinToString(", "))
+                KeyValueRow(Loc.t("device.storage"), formatSize(snapshot.freeStorageBytes))
+                KeyValueRow(Loc.t("device.recommendedMemory"), "${defaultMemoryMb} MB")
             }
         }
 
         item {
             SectionCard {
-                Text("网络", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    Loc.t("device.network"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.height(8.dp))
-                KeyValueRow("局域网地址", host ?: "未连接 Wi-Fi")
-                KeyValueRow("Java 端口", "创建服务器时指定，默认 25565")
+                KeyValueRow(Loc.t("device.lan"), host ?: Loc.t("servers.noWifi"))
+                KeyValueRow(Loc.t("field.port"), Loc.t("device.portHint"))
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "电脑和手机连同一个 Wi-Fi，在 Java 版多人游戏里填「地址:端口」即可加入。",
+                    Loc.t("device.lanTip"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -136,13 +148,17 @@ fun DeviceScreen(host: String?, defaultMemoryMb: Int) {
 
         item {
             SectionCard {
-                Text("手机开服建议", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    Loc.t("device.tipsTitle"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
                 Spacer(Modifier.height(8.dp))
-                Tip("先建小视距（6-8），卡顿再降")
-                Tip("同时开多个服务器会抢端口和内存，当前版本只允许运行一个")
-                Tip("首次生成世界较慢，属正常现象")
-                Tip("插电、别开省电模式，避免 CPU 降频")
-                Tip("外网联机建议用 Tailscale 之类的免费组网工具，不要直接暴露端口")
+                Tip(Loc.t("device.tip1"))
+                Tip(Loc.t("device.tip2"))
+                Tip(Loc.t("device.tip3"))
+                Tip(Loc.t("device.tip4"))
+                Tip(Loc.t("device.tip5"))
             }
         }
 

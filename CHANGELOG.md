@@ -9,6 +9,17 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.8.0 — 2026-12-12
+
+**Added**
+
+- Bilingual UI (English / 简体中文) with a language switch under Settings; also follows the system language by default.
+- Server console, engine screen, device info, dialogs and runtime messages are all translated.
+
+**Changed**
+
+- Accent and background preset names are localised as well.
+
 ### 0.7.1 — 2026-12-12
 
 **Added**
@@ -95,6 +106,17 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.8.0 — 2026-12-12
+
+**新增**
+
+- 界面中英双语，可在「设置 → 界面语言」切换，默认跟随系统语言。
+- 服务器控制台、引擎页、设备页、各种弹窗与运行时提示全部支持双语。
+
+**变更**
+
+- 主色调与背景预设的名称也做了本地化。
 
 ### 0.7.1 — 2026-12-12
 

@@ -69,6 +69,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pumpkindroid.data.EngineKind
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.engine.InstalledEngine
@@ -93,7 +94,7 @@ fun ServerDetailScreen(
     onSave: (ServerProfile) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
-    val address = if (host != null) "$host:${profile.port}" else "手机未连接 Wi-Fi"
+    val address = if (host != null) "$host:${profile.port}" else Loc.t("servers.noWifi")
     var showEdit by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -103,12 +104,12 @@ fun ServerDetailScreen(
                 title = { Text(profile.name, fontWeight = FontWeight.SemiBold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
+                        Icon(Icons.Rounded.ArrowBack, contentDescription = Loc.t("action.cancel"))
                     }
                 },
                 actions = {
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Rounded.Delete, contentDescription = "删除")
+                        Icon(Icons.Rounded.Delete, contentDescription = Loc.t("action.delete"))
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -140,7 +141,7 @@ fun ServerDetailScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "引擎 $engineLabel",
+                                Loc.t("detail.engineLabel", engineLabel),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -153,13 +154,13 @@ fun ServerDetailScreen(
                                 Button(onClick = onStop) {
                                     Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("停止")
+                                    Text(Loc.t("action.stop"))
                                 }
                             } else {
                                 Button(onClick = onStart) {
                                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("启动")
+                                    Text(Loc.t("action.start"))
                                 }
                             }
                         }
@@ -178,7 +179,7 @@ fun ServerDetailScreen(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "连接地址",
+                                Loc.t("detail.address"),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -190,7 +191,7 @@ fun ServerDetailScreen(
                             )
                         }
                         IconButton(onClick = { clipboard.setText(AnnotatedString(address)) }) {
-                            Icon(Icons.Rounded.ContentCopy, contentDescription = "复制地址")
+                            Icon(Icons.Rounded.ContentCopy, contentDescription = Loc.t("detail.copyAddress"))
                         }
                     }
 
@@ -200,9 +201,9 @@ fun ServerDetailScreen(
                             Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            LabeledValue("在线", "${state.players}/${state.maxPlayers.coerceAtLeast(profile.maxPlayers)}")
-                            LabeledValue("内存", if (state.memoryMb > 0) formatMb(state.memoryMb) else "--")
-                            LabeledValue("时长", formatUptime(state.startedAt))
+                            LabeledValue(Loc.t("detail.online"), "${state.players}/${state.maxPlayers.coerceAtLeast(profile.maxPlayers)}")
+                            LabeledValue(Loc.t("servers.memory"), if (state.memoryMb > 0) formatMb(state.memoryMb) else "--")
+                            LabeledValue(Loc.t("detail.uptimeShort"), formatUptime(state.startedAt))
                             LabeledValue("PID", if (state.pid > 0) "${state.pid}" else "--")
                         }
                     }
@@ -219,25 +220,39 @@ fun ServerDetailScreen(
 
             item {
                 SectionCard {
-                    Text("服务器参数", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        Loc.t("detail.params"),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
                     Spacer(Modifier.height(8.dp))
-                    KeyValueRow("引擎", if (profile.engineKind == EngineKind.Java) "Java 原版" else "Pumpkin (Rust)")
-                    KeyValueRow("Java 端口", "${profile.port}")
-                    KeyValueRow("最大玩家", "${profile.maxPlayers}")
-                    KeyValueRow("视距", "${profile.viewDistance} 区块")
-                    KeyValueRow("正版验证", if (profile.onlineMode) "开启" else "关闭（离线）")
-                    KeyValueRow("崩溃自动重启", if (profile.autoRestart) "开启" else "关闭")
-                    KeyValueRow("MOTD", profile.motd)
-                    KeyValueRow("内存上限", formatMb(profile.memoryLimitMb))
+                    KeyValueRow(
+                        Loc.t("detail.engineRow"),
+                        if (profile.engineKind == EngineKind.Java) Loc.t("engine.vanillaChip")
+                        else "Pumpkin (Rust)",
+                    )
+                    KeyValueRow(Loc.t("detail.port"), "${profile.port}")
+                    KeyValueRow(Loc.t("detail.maxPlayers"), "${profile.maxPlayers}")
+                    KeyValueRow(Loc.t("detail.viewDistance"), Loc.t("detail.viewDistanceValue", profile.viewDistance))
+                    KeyValueRow(
+                        Loc.t("detail.onlineMode"),
+                        if (profile.onlineMode) Loc.t("detail.onlineModeOn") else Loc.t("detail.onlineModeOff"),
+                    )
+                    KeyValueRow(
+                        Loc.t("detail.autoRestart"),
+                        if (profile.autoRestart) Loc.t("on") else Loc.t("off"),
+                    )
+                    KeyValueRow(Loc.t("detail.motd"), profile.motd)
+                    KeyValueRow(Loc.t("detail.memory"), formatMb(profile.memoryLimitMb))
                     HorizontalDivider(Modifier.padding(vertical = 8.dp))
                     Text(
-                        "修改后写入 pumpkin.toml，重启服务器生效。",
+                        Loc.t("detail.paramsHint"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(10.dp))
                     FilledTonalButton(onClick = { showEdit = true }) {
-                        Text("编辑参数")
+                        Text(Loc.t("detail.edit"))
                     }
                 }
             }
@@ -283,14 +298,14 @@ private fun ConsoleCard(
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "控制台",
+                    Loc.t("console.title"),
                     style = MaterialTheme.typography.titleSmall,
                     color = Color(0xFFE8DED3),
                     fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    "${logs.size} 行",
+                    Loc.t("console.lines", logs.size),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF7C7268),
                 )
@@ -304,7 +319,7 @@ private fun ConsoleCard(
             ) {
                 if (logs.isEmpty()) {
                     Text(
-                        "启动服务器后，日志会显示在这里。",
+                        Loc.t("console.empty"),
                         modifier = Modifier.padding(12.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = Color(0xFF6E655C),
@@ -352,7 +367,7 @@ private fun ConsoleCard(
                     onValueChange = { command = it },
                     modifier = Modifier.weight(1f),
                     enabled = enabled,
-                    placeholder = { Text("输入命令，如 list") },
+                    placeholder = { Text(Loc.t("console.placeholder")) },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
@@ -371,7 +386,7 @@ private fun ConsoleCard(
                         command = ""
                     },
                 ) {
-                    Icon(Icons.Rounded.Send, contentDescription = "发送", tint = PumpkinOrange)
+                    Icon(Icons.Rounded.Send, contentDescription = Loc.t("console.send"), tint = PumpkinOrange)
                 }
             }
         }
@@ -421,7 +436,7 @@ private fun EditServerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("编辑参数") },
+        title = { Text(Loc.t("dialog.editTitle")) },
         text = {
             Column(
                 Modifier.verticalScroll(rememberScrollState()),
@@ -430,18 +445,18 @@ private fun EditServerDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("名称") },
+                    label = { Text(Loc.t("field.name")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = port,
                     onValueChange = { port = it.filter(Char::isDigit).take(5) },
-                    label = { Text("Java 端口") },
+                    label = { Text(Loc.t("field.port")) },
                     singleLine = true,
                     isError = portError,
                     supportingText = {
-                        Text(if (portError) "请输入 1024-65535 之间的端口" else "同一 Wi-Fi 下用「地址:端口」加入")
+                        Text(if (portError) Loc.t("field.portError") else Loc.t("field.portHint"))
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -449,7 +464,7 @@ private fun EditServerDialog(
                 OutlinedTextField(
                     value = players,
                     onValueChange = { players = it.filter(Char::isDigit).take(3) },
-                    label = { Text("最大玩家数") },
+                    label = { Text(Loc.t("field.players")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -457,7 +472,7 @@ private fun EditServerDialog(
                 OutlinedTextField(
                     value = viewDistance,
                     onValueChange = { viewDistance = it.filter(Char::isDigit).take(2) },
-                    label = { Text("视距 (区块)") },
+                    label = { Text(Loc.t("field.viewDistance")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -465,7 +480,7 @@ private fun EditServerDialog(
                 OutlinedTextField(
                     value = memory,
                     onValueChange = { memory = it.filter(Char::isDigit).take(4) },
-                    label = { Text("内存监控上限 (MB)") },
+                    label = { Text(Loc.t("field.memory")) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth(),
@@ -473,24 +488,24 @@ private fun EditServerDialog(
                 OutlinedTextField(
                     value = motd,
                     onValueChange = { motd = it.take(40) },
-                    label = { Text("MOTD") },
+                    label = { Text(Loc.t("detail.motd")) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 ToggleRow(
-                    title = "正版验证",
-                    subtitle = if (onlineMode) "只有正版账号能进" else "离线模式，名字可被冒充",
+                    title = Loc.t("field.onlineMode"),
+                    subtitle = if (onlineMode) Loc.t("field.onlineModeOn") else Loc.t("field.onlineModeOff"),
                     checked = onlineMode,
                     onCheckedChange = { onlineMode = it },
                 )
                 ToggleRow(
-                    title = "崩溃自动重启",
-                    subtitle = "5 分钟内最多 3 次",
+                    title = Loc.t("detail.autoRestart"),
+                    subtitle = Loc.t("detail.autoRestartHint"),
                     checked = autoRestart,
                     onCheckedChange = { autoRestart = it },
                 )
                 Text(
-                    "引擎类型",
+                    Loc.t("field.engineType"),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -498,19 +513,19 @@ private fun EditServerDialog(
                     FilterChip(
                         selected = kind == EngineKind.Pumpkin,
                         onClick = { kind = EngineKind.Pumpkin },
-                        label = { Text("Pumpkin (Rust)") },
+                        label = { Text(Loc.t("engine.pumpkinChip")) },
                     )
                     FilterChip(
                         selected = kind == EngineKind.Java,
                         onClick = { kind = EngineKind.Java },
-                        label = { Text("Java 原版") },
+                        label = { Text(Loc.t("engine.vanillaChip")) },
                     )
                 }
                 when (kind) {
                     EngineKind.Pumpkin -> {
                         if (engines.isEmpty()) {
                             Text(
-                                "没有可用的 Pumpkin 引擎，请先去「引擎」页下载。",
+                                Loc.t("engine.noEngineShort"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -533,7 +548,7 @@ private fun EditServerDialog(
                                             fontWeight = FontWeight.Medium,
                                         )
                                         Text(
-                                            "${engine.channel.ifBlank { "自定义" }} · ${formatSize(engine.sizeBytes)}",
+                                            "${if (engine.channel.isBlank()) Loc.t("engine.customChannel") else Loc.t("engine.stable")} · ${formatSize(engine.sizeBytes)}",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
@@ -545,14 +560,14 @@ private fun EditServerDialog(
                     EngineKind.Java -> {
                         if (!javaState.jreReady) {
                             Text(
-                                "尚未安装 Java 运行时，请先去「引擎」页下载安装。",
+                                Loc.t("engine.noJre"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
                         }
                         if (javaState.installedJars.isEmpty()) {
                             Text(
-                                "还没有下载原版服务端 jar。",
+                                Loc.t("engine.noJarShort"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -570,7 +585,7 @@ private fun EditServerDialog(
                                     )
                                     Column {
                                         Text(
-                                            "原版 ${jar.id}",
+                                            Loc.t("engine.vanillaJar", jar.id),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.Medium,
                                         )
@@ -587,7 +602,7 @@ private fun EditServerDialog(
                 }
                 if (isRunning) {
                     Text(
-                        "服务器正在运行，保存后重启才会生效。",
+                        Loc.t("dialog.runningHint"),
                         style = MaterialTheme.typography.bodySmall,
                         color = WarnAmber,
                     )
@@ -614,10 +629,10 @@ private fun EditServerDialog(
                         )
                     )
                 },
-            ) { Text("保存") }
+            ) { Text(Loc.t("action.save")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text(Loc.t("action.cancel")) }
         },
     )
 }

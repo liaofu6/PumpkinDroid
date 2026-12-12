@@ -24,6 +24,7 @@ A launcher that runs a Minecraft server on an Android phone. It can download the
 - **Auto restart**: up to three restarts within five minutes after a crash.
 - **Appearance**: background image or looping muted video with adjustable scrim, 9 accent colours, 8 flat background presets or a custom colour, system/light/dark mode.
 - **In-app updates**: checks the latest GitHub release on launch and installs it in place. A download-source switch (Auto / GitHub / Mirror) handles networks where GitHub is unreachable.
+- **Bilingual UI**: English and 简体中文, switchable in Settings or following the system language.
 
 ### Install
 
@@ -131,6 +132,7 @@ No license specified yet. Please credit the author and link back to this reposit
 - **自动重启**：崩溃后 5 分钟内最多自动拉起 3 次
 - **外观自定义**：背景图片或静音循环视频（遮罩浓度可调）、9 种主色调、8 种纯色背景或任意自定义背景色、跟随系统/浅色/深色模式
 - **应用内更新**：启动时检查 GitHub 最新 Release，一键下载安装；提供「自动 / GitHub / 镜像」下载源切换
+- **界面中英双语**：可在「设置」里切换，默认跟随系统语言
 
 ### 安装
 

@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.Status
 
 fun statusColor(status: Status): Color = when (status) {
@@ -39,11 +40,11 @@ fun statusColor(status: Status): Color = when (status) {
 }
 
 fun statusLabel(status: Status): String = when (status) {
-    Status.Running -> "运行中"
-    Status.Starting -> "启动中"
-    Status.Stopping -> "停止中"
-    Status.Crashed -> "已崩溃"
-    Status.Stopped -> "已停止"
+    Status.Running -> Loc.t("status.running")
+    Status.Starting -> Loc.t("status.starting")
+    Status.Stopping -> Loc.t("status.stopping")
+    Status.Crashed -> Loc.t("status.crashed")
+    Status.Stopped -> Loc.t("status.stopped")
 }
 
 @Composable

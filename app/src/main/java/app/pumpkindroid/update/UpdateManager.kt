@@ -3,6 +3,7 @@ package app.pumpkindroid.update
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -85,14 +86,14 @@ class UpdateManager(
                         assetName = release.assetName,
                         assetSize = release.assetSize,
                         downloadUrl = release.assetUrl,
-                        message = if (!quiet && !newer) "已经是最新版本" else it.message,
+                        message = if (!quiet && !newer) Loc.t("settings.upToDate") else it.message,
                     )
                 }
             } catch (e: Exception) {
                 _state.update {
                     it.copy(
                         checking = false,
-                        message = if (quiet) it.message else "检查更新失败：${e.message}",
+                        message = if (quiet) it.message else Loc.t("msg.updateCheckFailed", e.message ?: ""),
                     )
                 }
             }
@@ -114,7 +115,7 @@ class UpdateManager(
                     downloadTo(candidate, part, snapshot.assetSize) { fraction ->
                         _state.update { it.copy(progress = fraction) }
                     }
-                    check(part.renameTo(target)) { "无法保存安装包" }
+                    check(part.renameTo(target)) { Loc.t("msg.cannotSaveEngine") }
                     _state.update { it.copy(downloading = false, progress = 1f) }
                     install(target)
                     return@launch
@@ -126,7 +127,7 @@ class UpdateManager(
             _state.update {
                 it.copy(
                     downloading = false,
-                    message = "下载失败（已尝试直连与镜像）：${lastError?.message}",
+                    message = Loc.t("settings.downloadFailed", lastError?.message ?: ""),
                 )
             }
         }
@@ -170,7 +171,7 @@ class UpdateManager(
             }
             appContext.startActivity(intent)
         }.onFailure { e ->
-            _state.update { it.copy(message = "无法拉起安装器：${e.message}") }
+            _state.update { it.copy(message = Loc.t("msg.installerFailed", e.message ?: "")) }
         }
     }
 
@@ -207,7 +208,7 @@ class UpdateManager(
                 )
             }
         }
-        error("这个版本没有附带 APK")
+        error(Loc.t("msg.noApkInRelease"))
     }
 
     private fun open(url: String, accept: String = "application/octet-stream"): HttpURLConnection {
