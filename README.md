@@ -70,6 +70,8 @@ app/src/main/java/app/pumpkindroid/
 
 ### Changelog
 
+Full history, including dates and removed features: [CHANGELOG.md](CHANGELOG.md)
+
 #### 0.7.1
 
 - New **Download source** setting: Auto / GitHub only / Mirror first; applies to app updates and engine downloads.
@@ -173,6 +175,8 @@ app/src/main/java/app/pumpkindroid/
 ```
 
 ### 更新日志
+
+含日期与移除项的完整记录见 [CHANGELOG.md](CHANGELOG.md)。
 
 #### 0.7.1
 

@@ -1,0 +1,180 @@
+# Changelog
+
+All notable changes to PumpkinDroid are documented here.
+All dates use ISO 8601 (local build date).
+
+**[English](#english)** · **[简体中文](#简体中文)**
+
+---
+
+## English
+
+### 0.7.1 — 2026-12-12
+
+**Added**
+
+- Download source setting: `Auto` (direct, then mirrors), `GitHub` (official only), `Mirror` (mirrors first). Applies to both app updates and Pumpkin engine downloads.
+- Java runtime selection between Java 21 and Java 25; switching to a version that is not installed prompts a reinstall.
+
+**Changed**
+
+- When a Java server exits unexpectedly, the console hints that the runtime may be too old. Exit code 6 is typical when the server version is newer than the runtime.
+
+**Docs**
+
+- README is now bilingual (English / 简体中文).
+
+### 0.7.0 — 2026-12-12
+
+**Added**
+
+- Background image or background video: pick a picture or a clip from the device, video plays muted and loops.
+- Scrim intensity slider (0–95%) to keep text readable over busy backgrounds.
+
+**Changed**
+
+- Cards, navigation bar and top app bar become translucent while a backdrop is active.
+- Background images are downsampled (2ⁿ sample size, 1600 px long edge) so large photos do not exhaust memory.
+
+### 0.6.1 — 2026-12-02
+
+**Added**
+
+- Mirror fallback for update checks (`api.kkgithub.com`, `gh-proxy`, `ghfast`) and APK downloads (`gh-proxy`, `ghfast`, `ghproxy`).
+- Mirror fallback for Pumpkin engine metadata and binary downloads.
+
+**Fixed**
+
+- Downloaded APKs are size-checked, so an interrupted transfer no longer leaves a truncated installer.
+
+### 0.6.0 — 2026-12-02
+
+**Added**
+
+- Custom background colour with RGB sliders or a hex value.
+- Dark-mode variant is derived from the same hue instead of falling back to a generic dark colour.
+
+**Changed**
+
+- Text, surface and outline colours are now derived from the background luminance, so any background colour stays readable.
+
+### 0.5.0 — 2026-12-02
+
+**Added**
+
+- In-app updater: checks the latest GitHub release at launch, downloads and hands the APK to the system installer.
+- Install diagnostics log plus a "Copy diagnostics" button on the Engine tab.
+
+**Changed**
+
+- Java runtime installs the full recursive dependency set of `openjdk-21` instead of a hand-written package list.
+- `LD_LIBRARY_PATH` covers every directory containing shared libraries inside the extracted JDK.
+- ELF binaries are preferred over shell wrappers, which cannot be executed on Android.
+- Java server starts with `-XX:+UseSerialGC`, `-Xshare:auto`, an explicit `-Duser.home` and a per-server temp directory.
+- Gradle memory is capped (1 GB heap, no parallel execution) to keep builds friendly on low-memory machines.
+
+### 0.4.0 — 2026-12-02
+
+**Removed**
+
+- Bedrock (Geyser-style) connectivity and all related settings.
+- Canary and Nightly engine channels; only stable Pumpkin releases are offered.
+
+**Added**
+
+- Appearance tab: 9 accent colours, 8 flat background presets, system/light/dark mode, persisted locally.
+
+**Fixed**
+
+- Java runtime detection and launch path (still experimental).
+
+### Earlier versions
+
+- `0.1.0` – `0.3.3`: initial Pumpkin engine support, server profiles, console, foreground keep-alive service, Java runtime groundwork, in-app server editing.
+
+---
+
+## 简体中文
+
+### 0.7.1 — 2026-12-12
+
+**新增**
+
+- 下载源设置：`自动`（先直连再镜像）、`GitHub`（只走官方）、`镜像`（优先镜像）。应用更新与 Pumpkin 引擎下载都遵循该选择。
+- Java 运行时可在 Java 21 与 Java 25 之间切换；切到未安装的版本时会提示重新安装。
+
+**变更**
+
+- Java 服务端异常退出时，控制台提示可能是运行时版本过低。服务端版本比运行时新时，常见退出码 6。
+
+**文档**
+
+- README 改为中英双语。
+
+### 0.7.0 — 2026-12-12
+
+**新增**
+
+- 背景图片 / 背景视频：从手机选图或选视频，视频静音循环播放。
+- 遮罩浓度滑块（0–95%），背景再花也能看清文字。
+
+**变更**
+
+- 背景媒体启用时，卡片、底部导航栏、顶栏自动半透明。
+- 背景图片按 2 的幂降采样（长边 1600 px），避免大图把手机内存打爆。
+
+### 0.6.1 — 2026-12-02
+
+**新增**
+
+- 更新检查增加镜像回退（`api.kkgithub.com`、`gh-proxy`、`ghfast`），APK 下载增加镜像回退（`gh-proxy`、`ghfast`、`ghproxy`）。
+- Pumpkin 引擎的版本查询与二进制下载同样支持镜像。
+
+**修复**
+
+- 下载的 APK 会校验大小，网络中断不再留下半个安装包。
+
+### 0.6.0 — 2026-12-02
+
+**新增**
+
+- 自定义背景色：RGB 滑块或直接输入十六进制。
+- 深色模式由同一色相压暗派生，不再退回通用深色。
+
+**变更**
+
+- 文字、卡片、分割线的颜色改为按背景亮度自动计算，任意背景色都能看清。
+
+### 0.5.0 — 2026-12-02
+
+**新增**
+
+- 应用内更新：启动时检查 GitHub 最新 Release，下载后交给系统安装器。
+- 安装诊断日志，引擎页新增「复制诊断信息」。
+
+**变更**
+
+- Java 运行时改为递归安装 `openjdk-21` 的完整依赖，不再手工维护包列表。
+- `LD_LIBRARY_PATH` 覆盖解包目录内所有含动态库的路径。
+- 优先使用 ELF 二进制，跳过无法在 Android 上执行的脚本包装器。
+- Java 服务端启动参数加入 `-XX:+UseSerialGC`、`-Xshare:auto`，并显式指定 `-Duser.home` 与独立临时目录。
+- Gradle 内存受限（1 GB 堆、关闭并行），低配置电脑上编译更稳。
+
+### 0.4.0 — 2026-12-02
+
+**移除**
+
+- 基岩版互通功能及相关设置。
+- Canary / Nightly 体验版通道，只保留 Pumpkin 稳定版。
+
+**新增**
+
+- 外观页：9 种主色调、8 种纯色背景、跟随系统 / 浅色 / 深色模式，本地持久化。
+
+**修复**
+
+- Java 运行时的识别与启动路径（仍属试验状态）。
+
+### 更早版本
+
+- `0.1.0` – `0.3.3`：Pumpkin 引擎支持、服务器配置、控制台、前台保活服务、Java 运行时基础、服务器参数编辑。
