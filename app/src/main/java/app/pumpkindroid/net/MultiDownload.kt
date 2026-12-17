@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
@@ -20,6 +21,48 @@ object MultiDownload {
     private const val MIN_PARALLEL_BYTES = 1024L * 1024L
     private const val BUFFER_SIZE = 128 * 1024
 
+    /**
+     * 并行给每个源发一个小请求，比较前 [probeBytes] 字节的耗时，按速度从快到慢返回。
+     * 全部失败时原样返回，交给后面的重试逻辑。
+     */
+    suspend fun rankSources(
+        prefixes: List<String>,
+        url: String,
+        userAgent: String = "PumpkinDroid-Android",
+        probeBytes: Long = 256L * 1024,
+        budgetMs: Long = 8000,
+    ): List<String> = coroutineScope {
+        val results = prefixes.distinct().map { prefix ->
+            async(Dispatchers.IO) {
+                val speed = withTimeoutOrNull(budgetMs) {
+                    runCatching {
+                        val started = System.currentTimeMillis()
+                        val conn = open(prefix + url, userAgent, "bytes=0-${probeBytes - 1}")
+                        var received = 0L
+                        try {
+                            conn.inputStream.use { input ->
+                                val buffer = ByteArray(32 * 1024)
+                                while (received < probeBytes) {
+                                    val want = minOf(buffer.size.toLong(), probeBytes - received).toInt()
+                                    val read = input.read(buffer, 0, want)
+                                    if (read < 0) break
+                                    received += read
+                                }
+                            }
+                        } finally {
+                            conn.disconnect()
+                        }
+                        val elapsed = (System.currentTimeMillis() - started).coerceAtLeast(1)
+                        received * 1000 / elapsed
+                    }.getOrDefault(0L)
+                } ?: 0L
+                prefix to speed
+            }
+        }.awaitAll()
+        val ranked = results.filter { it.second > 0 }.sortedByDescending { it.second }
+        if (ranked.isEmpty()) prefixes else ranked.map { it.first }
+    }
+
     suspend fun download(
         url: String,
         target: File,
@@ -27,6 +70,7 @@ object MultiDownload {
         expected: Long = 0L,
         userAgent: String = "PumpkinDroid-Android",
         onProgress: (Float) -> Unit = {},
+        onRate: (Long) -> Unit = {},
     ) = withContext(Dispatchers.IO) {
         target.parentFile?.mkdirs()
         val probe = probe(url, userAgent)
@@ -38,9 +82,9 @@ object MultiDownload {
             else -> threads.coerceIn(1, 8)
         }
         if (parts <= 1) {
-            stream(url, target, userAgent, onProgress)
+            stream(url, target, userAgent, onProgress, onRate)
         } else {
-            downloadParts(url, target, parts, total, userAgent, onProgress)
+            downloadParts(url, target, parts, total, userAgent, onProgress, onRate)
         }
     }
 
@@ -71,8 +115,15 @@ object MultiDownload {
         return value.substring(slash + 1).trim().toLongOrNull() ?: 0L
     }
 
-    private fun stream(url: String, target: File, userAgent: String, onProgress: (Float) -> Unit) {
+    private fun stream(
+        url: String,
+        target: File,
+        userAgent: String,
+        onProgress: (Float) -> Unit,
+        onRate: (Long) -> Unit,
+    ) {
         val conn = open(url, userAgent, null)
+        val startedAt = System.currentTimeMillis()
         try {
             val total = conn.contentLengthLong
             var done = 0L
@@ -89,6 +140,8 @@ object MultiDownload {
                             val percent = (done * 100 / total).toInt().coerceIn(0, 100)
                             if (percent != lastPercent.get() && lastPercent.getAndSet(percent) != percent) {
                                 onProgress(percent / 100f)
+                                val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
+                                onRate(done * 1000 / elapsed)
                             }
                         }
                     }
@@ -107,9 +160,11 @@ object MultiDownload {
         total: Long,
         userAgent: String,
         onProgress: (Float) -> Unit,
+        onRate: (Long) -> Unit,
     ) = coroutineScope {
         val chunk = (total + parts - 1) / parts
         val done = AtomicLong(0)
+        val startedAt = System.currentTimeMillis()
         val lastPercent = AtomicInteger(-1)
         val partFiles = (0 until parts).map { File(target.parentFile, "${target.name}.p$it") }
 
@@ -117,6 +172,8 @@ object MultiDownload {
             val percent = (done.get() * 100 / total).toInt().coerceIn(0, 100)
             if (percent != lastPercent.get() && lastPercent.getAndSet(percent) != percent) {
                 onProgress(percent / 100f)
+                val elapsed = (System.currentTimeMillis() - startedAt).coerceAtLeast(1)
+                onRate(done.get() * 1000 / elapsed)
             }
         }
 

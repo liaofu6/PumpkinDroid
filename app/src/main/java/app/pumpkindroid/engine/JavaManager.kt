@@ -11,8 +11,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -241,19 +239,20 @@ class JavaManager(context: Context, private val sources: SourceSettings) {
                                     threads = if (pkg.size > 6L * 1024 * 1024) 2 else 1,
                                     expected = pkg.size,
                                     userAgent = "Debian APT-HTTP/1.3 (2.4.12) PumpkinDroid",
-                                ) { fraction ->
-                                    val downloaded = (pkg.size * fraction).toLong()
-                                    val prior = doneBytes.get()
-                                    val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
-                                    val speed = if (elapsed > 2) prior / elapsed / 1024 / 1024 else 0.0
-                                    _state.update {
-                                        it.copy(
-                                            jreStatus = Loc.t("java.downloadingPkg", name),
-                                            jreProgress = ((prior + downloaded).toFloat() / totalBytes).coerceIn(0f, 1f),
-                                            jreSpeed = if (speed > 0) String.format("%.2f MB/s", speed) else "",
-                                        )
-                                    }
-                                }
+                                    onProgress = { fraction ->
+                                        val downloaded = (pkg.size * fraction).toLong()
+                                        val prior = doneBytes.get()
+                                        val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
+                                        val speed = if (elapsed > 2) prior / elapsed / 1024 / 1024 else 0.0
+                                        _state.update {
+                                            it.copy(
+                                                jreStatus = Loc.t("java.downloadingPkg", name),
+                                                jreProgress = ((prior + downloaded).toFloat() / totalBytes).coerceIn(0f, 1f),
+                                                jreSpeed = if (speed > 0) String.format("%.2f MB/s", speed) else "",
+                                            )
+                                        }
+                                    },
+                                )
                                 doneBytes.addAndGet(pkg.size)
                                 DebExtractor.extract(deb, jreRoot)
                                 deb.delete()
@@ -332,9 +331,10 @@ class JavaManager(context: Context, private val sources: SourceSettings) {
                     target = part,
                     threads = sources.threads.value,
                     expected = meta.getJSONObject("downloads").getJSONObject("server").optLong("size"),
-                ) { fraction ->
-                    _state.update { it.copy(jarProgress = fraction) }
-                }
+                    onProgress = { fraction ->
+                        _state.update { it.copy(jarProgress = fraction) }
+                    },
+                )
                 check(part.renameTo(target)) { "无法保存 jar" }
                 _state.update {
                     it.copy(downloadingJar = null, jarProgress = 1f, installedJars = scanJars())
@@ -385,31 +385,15 @@ class JavaManager(context: Context, private val sources: SourceSettings) {
         return parsed
     }
 
-    /** 并行探测各镜像，谁先响应就用谁；上次成功的源会优先直接复用。 */
+    /** 并行测速各个镜像，直接选最快的一个，而不是“第一个能连上的”。 */
     private suspend fun pickFastestMirror(): String = coroutineScope {
-        val cached = prefs.getString(KEY_MIRROR, null)
-        if (cached != null) {
-            val ok = runCatching {
-                withContext(Dispatchers.IO) { open("$cached/$INDEX_PATH").inputStream.close() }
-            }.isSuccess
-            if (ok) {
-                log("复用上次的软件源：$cached")
-                return@coroutineScope cached
-            }
-            log("上次的软件源不可用，重新探测：$cached")
-        }
-
-        val channel = kotlinx.coroutines.channels.Channel<String>(MIRRORS.size)
-        MIRRORS.forEach { base ->
-            launch(Dispatchers.IO) {
-                val ok = runCatching {
-                    open("$base/$INDEX_PATH").inputStream.close()
-                }.isSuccess
-                if (ok) channel.trySend(base)
-            }
-        }
-        val chosen = withTimeoutOrNull(12_000) { channel.receive() } ?: MIRRORS.first()
-        channel.close()
+        val ordered = MultiDownload.rankSources(
+            prefixes = MIRRORS,
+            url = INDEX_PATH,
+            userAgent = "Debian APT-HTTP/1.3 (2.4.12) PumpkinDroid",
+            probeBytes = 128L * 1024,
+        )
+        val chosen = ordered.first()
         prefs.edit().putString(KEY_MIRROR, chosen).apply()
         chosen
     }

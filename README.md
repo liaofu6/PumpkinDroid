@@ -23,8 +23,9 @@ A launcher that runs a Minecraft server on an Android phone. It can download the
 - **Keep-alive**: foreground service + wake lock + high-performance Wi-Fi lock, so the server survives screen-off.
 - **Auto restart**: up to three restarts within five minutes after a crash.
 - **Appearance**: background image or looping muted video with adjustable scrim, 9 accent colours, 8 flat background presets or a custom colour, system/light/dark mode, and a liquid-glass mode (translucent frosted cards with blurred wallpaper).
-- **In-app updates**: checks the latest GitHub release on launch and installs it in place. A download-source switch (Auto / GitHub / Mirror), custom accelerator prefix and custom JSON update manifest handle networks where GitHub is unreachable.
-- **Multi-threaded downloads**: app updates, engine builds, server jars and the Java runtime are split into HTTP Range parts (1/2/4/8 threads) with automatic single-connection fallback.
+- **In-app updates**: checks the latest GitHub release on launch and installs it in place. A download-source switch (Auto / GitHub / Mirror) and an optional custom accelerator prefix handle networks where GitHub is unreachable.
+- **Multi-threaded downloads**: app updates, engine builds, server jars and the Java runtime are split into HTTP Range parts (1/2/4/8 threads) with automatic single-connection fallback, and every source is speed-tested before use.
+- **Link download**: paste any http(s) URL to download that file itself (like the PCL download page), with progress, live speed, open and delete actions.
 - **Bilingual UI**: English and 简体中文, switchable in Settings or following the system language.
 
 ### Install
@@ -132,8 +133,9 @@ No license specified yet. Please credit the author and link back to this reposit
 - **保活**：前台服务 + WakeLock + Wi-Fi 高性能锁，息屏后继续运行
 - **自动重启**：崩溃后 5 分钟内最多自动拉起 3 次
 - **外观自定义**：背景图片或静音循环视频（遮罩浓度可调）、9 种主色调、8 种纯色背景或任意自定义背景色、跟随系统/浅色/深色模式、液态玻璃模式（半透明磨砂卡片 + 壁纸柔化）
-- **应用内更新**：启动时检查 GitHub 最新 Release，一键下载安装；提供「自动 / GitHub / 镜像」下载源切换，还能自填加速前缀与 JSON 更新清单
-- **多线程下载**：应用更新、引擎、服务端 jar 和 Java 运行时都按 HTTP Range 分段并发下载（1/2/4/8 线程可调），不支持时自动退回单线程
+- **应用内更新**：启动时检查 GitHub 最新 Release，一键下载安装；提供「自动 / GitHub / 镜像」下载源切换和可选的加速前缀
+- **多线程下载**：应用更新、引擎、服务端 jar 和 Java 运行时都按 HTTP Range 分段并发下载（1/2/4/8 线程可调），下载前自动测速选最快的源
+- **链接下载**：粘贴任意 http(s) 链接就能把那个文件下下来（类似 PCL 的下载页），支持进度、实时速度、打开与删除
 - **界面中英双语**：可在「设置」里切换，默认跟随系统语言
 
 ### 安装

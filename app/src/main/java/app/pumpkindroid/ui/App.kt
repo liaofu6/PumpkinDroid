@@ -93,15 +93,18 @@ fun App() {
     val update by app.updates.state.collectAsStateWithLifecycle()
     val sourceMode by app.sources.mode.collectAsStateWithLifecycle()
     val customPrefix by app.sources.customPrefix.collectAsStateWithLifecycle()
-    val customManifest by app.sources.customManifest.collectAsStateWithLifecycle()
     val threads by app.sources.threads.collectAsStateWithLifecycle()
     val lang by app.language.lang.collectAsStateWithLifecycle()
+    val linkState by app.links.state.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
+    var showDownloader by rememberSaveable { mutableStateOf(false) }
+    var filesTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<ServerProfile?>(null) }
     val host = remember { NetInfo.localIpv4() }
+    val downloadedFiles = remember(filesTick, linkState.busy) { app.links.files() }
 
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {
@@ -111,6 +114,7 @@ fun App() {
         }
     }
     BackHandler(enabled = openedId != null) { openedId = null }
+    BackHandler(enabled = showDownloader) { showDownloader = false }
 
     Box(Modifier.fillMaxSize()) {
         val dark = when (appearance.themeMode) {
@@ -135,7 +139,7 @@ fun App() {
                 containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
-                    if (openedId == null) {
+                    if (openedId == null && !showDownloader) {
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface.copy(
                                 alpha = when {
@@ -173,7 +177,7 @@ fun App() {
             }
         },
         floatingActionButton = {
-            if (openedId == null && tab == 0) {
+            if (openedId == null && !showDownloader && tab == 0) {
                 ExtendedFloatingActionButton(
                     onClick = { showCreate = true },
                     icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
@@ -189,6 +193,19 @@ fun App() {
         ) {
             val opened = profiles.firstOrNull { it.id == openedId }
             when {
+                showDownloader -> DownloaderScreen(
+                    state = linkState,
+                    files = downloadedFiles,
+                    threads = threads,
+                    onBack = { showDownloader = false },
+                    onStart = { url, name -> app.links.start(url, name) },
+                    onCancel = { app.links.cancel() },
+                    onDelete = { file ->
+                        app.links.delete(file)
+                        filesTick++
+                    },
+                    onOpen = { file -> openDownloadedFile(context, file) },
+                )
                 opened != null -> ServerDetailScreen(
                     profile = opened,
                     state = states[opened.id] ?: RuntimeState(),
@@ -262,14 +279,11 @@ fun App() {
                     onLang = { app.language.set(it) },
                     glass = appearance.glass,
                     customPrefix = customPrefix,
-                    customManifest = customManifest,
                     threads = threads,
                     onGlass = { app.appearance.setGlass(it) },
-                    onCustomLinks = { prefix, manifest ->
-                        app.sources.setCustomPrefix(prefix)
-                        app.sources.setCustomManifest(manifest)
-                    },
+                    onCustomPrefix = { app.sources.setCustomPrefix(it) },
                     onThreads = { app.sources.setThreads(it) },
+                    onOpenDownloader = { showDownloader = true },
                 )
             }
         }

@@ -102,7 +102,14 @@ class EngineManager(
             try {
                 val part = File(dir, "pumpkin.part")
                 var lastError: Exception? = null
-                for (prefix in sources.downloadPrefixes()) {
+                // 先并行测速，选最快的源，避免卡在慢镜像上
+                val prefixes = sources.downloadPrefixes()
+                val ordered = if (prefixes.size > 1) {
+                    MultiDownload.rankSources(prefixes, remote.url)
+                } else {
+                    prefixes
+                }
+                for (prefix in ordered) {
                     try {
                         MultiDownload.download(
                             url = prefix + remote.url,

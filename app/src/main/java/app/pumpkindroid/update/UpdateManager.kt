@@ -29,6 +29,10 @@ data class UpdateState(
     val downloadUrl: String? = null,
     val downloading: Boolean = false,
     val progress: Float = 0f,
+    /** 实时下载速度，例如 “1.24 MB/s”。 */
+    val speed: String = "",
+    /** 当前正在使用的源，直连时是 GitHub，镜像时是域名。 */
+    val sourceName: String = "",
     val available: Boolean = false,
     val message: String? = null,
 )
@@ -39,8 +43,6 @@ private data class Release(
     val assetName: String,
     val assetSize: Long,
     val assetUrl: String,
-    /** 自定义清单没写版本号时，直接视为有新版本。 */
-    val forced: Boolean = false,
 )
 
 /**
@@ -79,11 +81,11 @@ class UpdateManager(
             _state.update { it.copy(checking = true, message = if (quiet) it.message else null) }
             try {
                 val release = fetchLatest()
-                val newer = release.forced || isNewer(release.tag, currentVersion())
+                val newer = isNewer(release.tag, currentVersion())
                 _state.update {
                     it.copy(
                         checking = false,
-                        latestVersion = release.tag.removePrefix("v").ifBlank { "custom" },
+                        latestVersion = release.tag.removePrefix("v"),
                         notes = release.notes.take(1200),
                         available = newer,
                         assetName = release.assetName,
@@ -112,16 +114,35 @@ class UpdateManager(
             val target = File(cacheDir, snapshot.assetName ?: "update.apk")
             val part = File(cacheDir, "${target.name}.part")
             var lastError: Exception? = null
-            for (prefix in sources.downloadPrefixes()) {
+            _state.update { it.copy(speed = "", sourceName = "") }
+            // 多个源先并行测速，优先用最快的那一个，别一直卡在慢镜像上
+            val prefixes = sources.downloadPrefixes()
+            val ordered = if (prefixes.size > 1) {
+                MultiDownload.rankSources(prefixes, url)
+            } else {
+                prefixes
+            }
+            for (prefix in ordered) {
                 val candidate = prefix + url
                 try {
+                    _state.update { it.copy(sourceName = sourceLabel(prefix), speed = "") }
+                    val startedAt = System.currentTimeMillis()
                     MultiDownload.download(
                         url = candidate,
                         target = part,
                         threads = sources.threads.value,
                         expected = snapshot.assetSize,
                         onProgress = { fraction ->
-                            _state.update { it.copy(progress = fraction) }
+                            val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
+                            val speed = if (elapsed > 1 && snapshot.assetSize > 0) {
+                                String.format(
+                                    "%.2f MB/s",
+                                    fraction * snapshot.assetSize / elapsed / 1024 / 1024,
+                                )
+                            } else {
+                                ""
+                            }
+                            _state.update { it.copy(progress = fraction, speed = speed) }
                         },
                     )
                     val size = part.length()
@@ -129,7 +150,7 @@ class UpdateManager(
                         error("安装包不完整（$size 字节）")
                     }
                     check(part.renameTo(target)) { Loc.t("msg.cannotSaveEngine") }
-                    _state.update { it.copy(downloading = false, progress = 1f) }
+                    _state.update { it.copy(downloading = false, progress = 1f, speed = "") }
                     install(target)
                     return@launch
                 } catch (e: Exception) {
@@ -145,6 +166,14 @@ class UpdateManager(
             }
         }
     }
+
+    /** 把下载前缀显示成简短名字，便于用户判断正在走哪个源。 */
+    private fun sourceLabel(prefix: String): String =
+        if (prefix.isBlank()) {
+            "GitHub"
+        } else {
+            prefix.removePrefix("https://").removePrefix("http://").trimEnd('/')
+        }
 
     fun install(file: File) {
         runCatching {
@@ -164,19 +193,8 @@ class UpdateManager(
         cacheDir.listFiles().orEmpty().forEach { it.delete() }
     }
 
-    /** 优先用用户自定义的更新清单，失败再走 GitHub 与镜像。 */
     private fun fetchLatest(): Release {
         var lastError: Exception? = null
-        val manifestUrl = sources.customManifest.value.trim()
-        if (manifestUrl.isNotEmpty()) {
-            try {
-                val text = open(manifestUrl, "application/json").inputStream
-                    .bufferedReader().use { it.readText() }
-                return parseManifest(JSONObject(text))
-            } catch (e: Exception) {
-                lastError = e
-            }
-        }
         for (host in sources.apiHosts()) {
             try {
                 val conn = open("$host/repos/$repo/releases/latest", "application/vnd.github+json")
@@ -186,25 +204,6 @@ class UpdateManager(
             }
         }
         throw lastError ?: IllegalStateException("没有可用的更新源")
-    }
-
-    /**
-     * 自定义清单格式：{"version":"0.9.1","notes":"...","url":"https://.../app.apk","size":123}
-     * 其中 version、notes、size 可省略；省略 version 时直接当作有新版本。
-     */
-    private fun parseManifest(json: JSONObject): Release {
-        val url = json.optString("url").ifBlank { json.optString("apk") }
-        require(url.isNotBlank()) { "自定义清单缺少 url 字段" }
-        val version = json.optString("version").ifBlank { json.optString("tag") }
-        return Release(
-            tag = version,
-            notes = json.optString("notes").ifBlank { json.optString("body") },
-            assetName = json.optString("name").ifBlank { url.substringAfterLast('/').substringBefore('?') }
-                .ifBlank { "update.apk" },
-            assetSize = json.optLong("size"),
-            assetUrl = url,
-            forced = version.isBlank(),
-        )
     }
 
     private fun parseRelease(json: JSONObject): Release {

@@ -9,6 +9,20 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.9.1 — 2026-12-17
+
+**Added**
+
+- A **Link download** page: paste any http(s) URL and the file itself is downloaded (like the PCL download page), with an optional file name, progress, live speed, and open/delete actions afterwards.
+- Files are saved to the app download folder `Android/data/app.pumpkindroid/files/downloads`.
+
+**Changed**
+
+- Downloads now speed-test every candidate source in parallel and start from the fastest one, instead of sticking with the first reachable mirror. Applies to app updates, engine builds, server jars and Java packages.
+- The update card shows the source currently in use and a live MB/s readout.
+- Added `gh.llkk.cc` and `ghproxy.cc` as extra mirrors; Auto mode is now "probe everything, use the fastest".
+- Custom download links no longer ask for an update manifest; only the optional GitHub accelerator prefix remains, and it is clearly limited to updates and engine downloads.
+
 ### 0.9.0 — 2026-12-17
 
 **Added**
@@ -138,6 +152,20 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.9.1 — 2026-12-17
+
+**新增**
+
+- 「链接下载」页：粘贴任意 http(s) 下载链接，把那个文件本身下下来（和 PCL 的下载页一样），可自定义文件名、查看进度与实时速度，下载完可直接打开或删除。
+- 下载文件保存在应用下载目录 `Android/data/app.pumpkindroid/files/downloads`。
+
+**变更**
+
+- 下载前并行给所有候选源测速，直接选最快的一个，不再“第一个能连上就用它”。应用更新、引擎、服务端 jar 和 Java 包都生效。
+- 更新卡片显示当前使用的源和实时 MB/s。
+- 新增 `gh.llkk.cc`、`ghproxy.cc` 两个镜像；「自动」模式改为“全部测速取最快”。
+- 「自定义下载链接」不再要求填更新清单；只保留可选的 GitHub 加速前缀，且明确只作用于更新和引擎下载。
 
 ### 0.9.0 — 2026-12-17
 

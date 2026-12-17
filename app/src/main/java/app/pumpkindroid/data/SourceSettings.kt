@@ -8,9 +8,9 @@ import kotlinx.coroutines.flow.update
 
 /** 下载源偏好：自动（先直连再镜像）、只用 GitHub、只用镜像。 */
 enum class SourceMode(val label: String, val blurb: String) {
-    Auto("自动", "先直连 GitHub，失败自动换镜像"),
+    Auto("自动", "并行测速，自动用最快的源"),
     GitHub("GitHub", "只走官方地址，适合有代理的情况"),
-    Mirror("镜像", "优先国内镜像，访问 GitHub 困难时选这个"),
+    Mirror("镜像", "只用镜像，同样并行测速选最快"),
 }
 
 class SourceSettings(context: Context) {
@@ -22,10 +22,6 @@ class SourceSettings(context: Context) {
     /** 用户自己的下载代理前缀，例如 https://my-proxy/ ，会排在所有内置镜像前。 */
     private val _customPrefix = MutableStateFlow(loadText(KEY_CUSTOM_PREFIX))
     val customPrefix: StateFlow<String> = _customPrefix.asStateFlow()
-
-    /** 自定义更新清单地址（JSON），填了之后优先从它检查更新。 */
-    private val _customManifest = MutableStateFlow(loadText(KEY_MANIFEST))
-    val customManifest: StateFlow<String> = _customManifest.asStateFlow()
 
     /** 每个文件的分片下载线程数。 */
     private val _threads = MutableStateFlow(prefs.getInt(KEY_THREADS, 4).coerceIn(1, 8))
@@ -40,12 +36,6 @@ class SourceSettings(context: Context) {
         val clean = value.trim()
         prefs.edit().putString(KEY_CUSTOM_PREFIX, clean).apply()
         _customPrefix.value = clean
-    }
-
-    fun setCustomManifest(value: String) {
-        val clean = value.trim()
-        prefs.edit().putString(KEY_MANIFEST, clean).apply()
-        _customManifest.value = clean
     }
 
     fun setThreads(value: Int) {
@@ -92,7 +82,6 @@ class SourceSettings(context: Context) {
     private companion object {
         const val KEY_MODE = "source_mode"
         const val KEY_CUSTOM_PREFIX = "custom_prefix"
-        const val KEY_MANIFEST = "custom_manifest"
         const val KEY_THREADS = "download_threads"
 
         val MIRROR_APIS = listOf(
@@ -105,6 +94,8 @@ class SourceSettings(context: Context) {
             "https://gh-proxy.com/",
             "https://ghfast.top/",
             "https://ghproxy.net/",
+            "https://gh.llkk.cc/",
+            "https://ghproxy.cc/",
         )
     }
 }

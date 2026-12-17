@@ -4,6 +4,7 @@ import android.app.Application
 import app.pumpkindroid.data.AppearanceManager
 import app.pumpkindroid.data.LanguageManager
 import app.pumpkindroid.data.SourceSettings
+import app.pumpkindroid.download.LinkDownloadManager
 import app.pumpkindroid.engine.EngineManager
 import app.pumpkindroid.engine.JavaManager
 import app.pumpkindroid.server.ServerManager
@@ -32,6 +33,9 @@ class PumpkinApp : Application() {
     lateinit var language: LanguageManager
         private set
 
+    lateinit var links: LinkDownloadManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         appearance = AppearanceManager(this)
@@ -41,6 +45,7 @@ class PumpkinApp : Application() {
         java = JavaManager(this, sources)
         servers = ServerManager(this, engine, java)
         updates = UpdateManager(this, "liaofu6/PumpkinDroid", sources)
+        links = LinkDownloadManager(this, sources)
         engine.refresh()
         java.refreshVersions()
         updates.checkSilently()

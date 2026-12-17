@@ -6,8 +6,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -81,11 +79,11 @@ fun SettingsScreen(
     onLang: (Lang) -> Unit,
     glass: Boolean,
     customPrefix: String,
-    customManifest: String,
     threads: Int,
     onGlass: (Boolean) -> Unit,
-    onCustomLinks: (String, String) -> Unit,
+    onCustomPrefix: (String) -> Unit,
     onThreads: (Int) -> Unit,
+    onOpenDownloader: () -> Unit,
 ) {
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -111,7 +109,7 @@ fun SettingsScreen(
         }
     }
     var showCustom by remember { mutableStateOf(false) }
-    var showLinks by remember { mutableStateOf(false) }
+    var showPrefix by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -197,6 +195,21 @@ fun SettingsScreen(
                             progress = { update.progress },
                             modifier = Modifier.fillMaxWidth(),
                         )
+                        Spacer(Modifier.height(6.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                if (update.sourceName.isBlank()) "" else
+                                    Loc.t("settings.sourceNow", update.sourceName),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                update.speed,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
 
@@ -249,7 +262,7 @@ fun SettingsScreen(
             }
         }
 
-        // 下载设置：自定义链接与线程数
+        // 下载设置：链接下载入口、线程数与 GitHub 加速前缀
         item {
             SectionCard {
                 Text(
@@ -266,27 +279,17 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            Loc.t("settings.customLinks"),
+                            Loc.t("dl.title"),
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            if (customPrefix.isBlank() && customManifest.isBlank()) {
-                                Loc.t("settings.customLinksNone")
-                            } else {
-                                listOfNotNull(
-                                    customPrefix.takeIf { it.isNotBlank() },
-                                    customManifest.takeIf { it.isNotBlank() },
-                                ).joinToString("\n")
-                            },
+                            Loc.t("dl.entryHint"),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 4,
                         )
                     }
-                    OutlinedButton(onClick = { showLinks = true }) {
-                        Text(Loc.t("settings.customLinksEdit"))
-                    }
+                    Button(onClick = onOpenDownloader) { Text(Loc.t("dl.enter")) }
                 }
                 Spacer(Modifier.height(14.dp))
                 Text(
@@ -307,6 +310,25 @@ fun SettingsScreen(
                             onClick = { onThreads(count) },
                             label = { Text("$count") },
                         )
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            Loc.t("settings.customPrefix"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            customPrefix.ifBlank { Loc.t("settings.customLinksNone") },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        )
+                    }
+                    OutlinedButton(onClick = { showPrefix = true }) {
+                        Text(Loc.t("settings.customLinksEdit"))
                     }
                 }
             }
@@ -584,56 +606,41 @@ fun SettingsScreen(
             },
         )
     }
-    if (showLinks) {
-        CustomLinksDialog(
-            initialPrefix = customPrefix,
-            initialManifest = customManifest,
-            onDismiss = { showLinks = false },
-            onConfirm = { prefix, manifest ->
-                showLinks = false
-                onCustomLinks(prefix, manifest)
+    if (showPrefix) {
+        PrefixDialog(
+            initial = customPrefix,
+            onDismiss = { showPrefix = false },
+            onConfirm = {
+                showPrefix = false
+                onCustomPrefix(it)
             },
         )
     }
 }
 
 @Composable
-private fun CustomLinksDialog(
-    initialPrefix: String,
-    initialManifest: String,
+private fun PrefixDialog(
+    initial: String,
     onDismiss: () -> Unit,
-    onConfirm: (String, String) -> Unit,
+    onConfirm: (String) -> Unit,
 ) {
-    var prefix by remember { mutableStateOf(initialPrefix) }
-    var manifest by remember { mutableStateOf(initialManifest) }
+    var value by remember { mutableStateOf(initial) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(Loc.t("settings.customLinksTitle")) },
+        title = { Text(Loc.t("settings.customPrefix")) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                OutlinedTextField(
-                    value = prefix,
-                    onValueChange = { prefix = it.trim() },
-                    label = { Text(Loc.t("settings.customPrefix")) },
-                    supportingText = { Text(Loc.t("settings.customPrefixHint")) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = manifest,
-                    onValueChange = { manifest = it.trim() },
-                    label = { Text(Loc.t("settings.customManifest")) },
-                    supportingText = { Text(Loc.t("settings.customManifestHint")) },
-                    minLines = 2,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            OutlinedTextField(
+                value = value,
+                onValueChange = { value = it.trim() },
+                label = { Text(Loc.t("settings.customPrefix")) },
+                supportingText = { Text(Loc.t("settings.customPrefixHint")) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
         },
         confirmButton = {
-            TextButton(onClick = { onConfirm(prefix, manifest) }) { Text(Loc.t("settings.apply")) }
+            TextButton(onClick = { onConfirm(value) }) { Text(Loc.t("settings.apply")) }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(Loc.t("action.cancel")) }
