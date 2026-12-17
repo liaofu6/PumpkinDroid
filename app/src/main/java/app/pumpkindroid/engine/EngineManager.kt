@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceSettings
+import app.pumpkindroid.net.MultiDownload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -103,28 +104,15 @@ class EngineManager(
                 var lastError: Exception? = null
                 for (prefix in sources.downloadPrefixes()) {
                     try {
-                        val connection = open(prefix + remote.url, "application/octet-stream")
-                        val total = connection.contentLengthLong.takeIf { it > 0 } ?: remote.size
-                        var done = 0L
-                        var published = 0f
-                        connection.inputStream.use { input ->
-                            part.outputStream().use { output ->
-                                val buffer = ByteArray(64 * 1024)
-                                while (true) {
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    output.write(buffer, 0, read)
-                                    done += read
-                                    if (total > 0) {
-                                        val progress = (done.toFloat() / total).coerceIn(0f, 1f)
-                                        if (progress - published >= 0.01f) {
-                                            published = progress
-                                            _state.update { it.copy(progress = progress) }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        MultiDownload.download(
+                            url = prefix + remote.url,
+                            target = part,
+                            threads = sources.threads.value,
+                            expected = remote.size,
+                            onProgress = { progress ->
+                                _state.update { it.copy(progress = progress) }
+                            },
+                        )
                         val magic = part.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
                         require(magic.contentEquals(ELF_MAGIC)) { Loc.t("msg.notExecutable") }
                         val binary = File(dir, "pumpkin")

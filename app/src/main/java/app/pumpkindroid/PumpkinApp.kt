@@ -38,7 +38,7 @@ class PumpkinApp : Application() {
         language = LanguageManager(this)
         sources = SourceSettings(this)
         engine = EngineManager(this, sources)
-        java = JavaManager(this)
+        java = JavaManager(this, sources)
         servers = ServerManager(this, engine, java)
         updates = UpdateManager(this, "liaofu6/PumpkinDroid", sources)
         engine.refresh()

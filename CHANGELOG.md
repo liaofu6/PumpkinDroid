@@ -9,6 +9,18 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.9.0 — 2026-12-17
+
+**Added**
+
+- Liquid glass appearance: cards become translucent frosted glass with a highlight rim; a chosen wallpaper is blurred behind them, and without a wallpaper soft accent-coloured blobs fill the background.
+- Custom download links: set your own accelerator prefix (tried before every built-in mirror) and an optional JSON update manifest.
+- Multi-threaded downloads: files are split into parts with HTTP Range requests (1/2/4/8 threads, configurable) and fall back to a single connection automatically.
+
+**Changed**
+
+- App updates, Pumpkin engine downloads, server jars and Java runtime packages all use the new downloader.
+
 ### 0.8.3 — 2026-12-12
 
 **Changed**
@@ -126,6 +138,18 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.9.0 — 2026-12-17
+
+**新增**
+
+- 液态玻璃外观：卡片变为半透明磨砂玻璃并带高光描边，背景壁纸自动柔化模糊；没设置壁纸时用主色调色斑铺底。
+- 自定义下载链接：可填写自己的加速前缀（优先于所有内置镜像）和可选的 JSON 更新清单。
+- 多线程下载：按 HTTP Range 把文件切成多段并发下载（1/2/4/8 线程可调），服务器不支持时自动退回单线程。
+
+**变更**
+
+- 应用更新、Pumpkin 引擎、服务端 jar 和 Java 运行时的下载全部改用新的多线程下载器。
 
 ### 0.8.3 — 2026-12-12
 

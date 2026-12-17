@@ -2,6 +2,7 @@ package app.pumpkindroid.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +72,7 @@ import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.data.Status
+import app.pumpkindroid.data.ThemeMode
 import app.pumpkindroid.engine.EngineState
 import app.pumpkindroid.engine.InstalledEngine
 import app.pumpkindroid.engine.JavaState
@@ -90,6 +92,9 @@ fun App() {
     val appearance by app.appearance.state.collectAsStateWithLifecycle()
     val update by app.updates.state.collectAsStateWithLifecycle()
     val sourceMode by app.sources.mode.collectAsStateWithLifecycle()
+    val customPrefix by app.sources.customPrefix.collectAsStateWithLifecycle()
+    val customManifest by app.sources.customManifest.collectAsStateWithLifecycle()
+    val threads by app.sources.threads.collectAsStateWithLifecycle()
     val lang by app.language.lang.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -108,13 +113,24 @@ fun App() {
     BackHandler(enabled = openedId != null) { openedId = null }
 
     Box(Modifier.fillMaxSize()) {
+        val dark = when (appearance.themeMode) {
+            ThemeMode.System -> isSystemInDarkTheme()
+            ThemeMode.Light -> false
+            ThemeMode.Dark -> true
+        }
         AppBackground(
             imageUri = appearance.backgroundImage,
             videoUri = appearance.backgroundVideo,
             scrimAlpha = appearance.scrimAlpha,
             fallback = MaterialTheme.colorScheme.background,
+            glass = appearance.glass,
+            accent = appearance.accent.color,
+            dark = dark,
         )
-        CompositionLocalProvider(LocalBackdrop provides appearance.hasBackdrop) {
+        CompositionLocalProvider(
+            LocalBackdrop provides appearance.hasBackdrop,
+            LocalGlass provides appearance.glass,
+        ) {
             Scaffold(
                 containerColor = Color.Transparent,
                 snackbarHost = { SnackbarHost(snackbar) },
@@ -122,7 +138,11 @@ fun App() {
                     if (openedId == null) {
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface.copy(
-                                alpha = if (appearance.hasBackdrop) 0.92f else 1f
+                                alpha = when {
+                                    appearance.glass -> 0.62f
+                                    appearance.hasBackdrop -> 0.92f
+                                    else -> 1f
+                                }
                             ),
                         ) {
                     NavigationBarItem(
@@ -240,6 +260,16 @@ fun App() {
                     onSourceMode = { app.sources.setMode(it) },
                     lang = lang,
                     onLang = { app.language.set(it) },
+                    glass = appearance.glass,
+                    customPrefix = customPrefix,
+                    customManifest = customManifest,
+                    threads = threads,
+                    onGlass = { app.appearance.setGlass(it) },
+                    onCustomLinks = { prefix, manifest ->
+                        app.sources.setCustomPrefix(prefix)
+                        app.sources.setCustomManifest(manifest)
+                    },
+                    onThreads = { app.sources.setThreads(it) },
                 )
             }
         }

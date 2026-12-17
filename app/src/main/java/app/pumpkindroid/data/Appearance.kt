@@ -102,6 +102,8 @@ data class Appearance(
     val backgroundVideo: String? = null,
     /** 背景媒体上方的遮罩浓度，越高文字越清楚。 */
     val scrimAlpha: Float = 0.55f,
+    /** 液态玻璃：半透明卡片 + 背景柔化，背景媒体会做磨砂处理。 */
+    val glass: Boolean = false,
 ) {
     val accent: AccentPreset get() = Accents.byId(accentId)
     val background: BackgroundPreset get() = Backgrounds.byId(backgroundId)
@@ -154,6 +156,11 @@ class AppearanceManager(context: Context) {
         _state.update { it.copy(scrimAlpha = clamped) }
     }
 
+    fun setGlass(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_GLASS, enabled).apply()
+        _state.update { it.copy(glass = enabled) }
+    }
+
     fun clearBackdrop() {
         prefs.edit().remove(KEY_IMAGE).remove(KEY_VIDEO).apply()
         _state.update { it.copy(backgroundImage = null, backgroundVideo = null) }
@@ -174,6 +181,7 @@ class AppearanceManager(context: Context) {
         backgroundImage = prefs.getString(KEY_IMAGE, null),
         backgroundVideo = prefs.getString(KEY_VIDEO, null),
         scrimAlpha = prefs.getFloat(KEY_SCRIM, 0.55f),
+        glass = prefs.getBoolean(KEY_GLASS, false),
     )
 
     private companion object {
@@ -184,5 +192,6 @@ class AppearanceManager(context: Context) {
         const val KEY_IMAGE = "background_image"
         const val KEY_VIDEO = "background_video"
         const val KEY_SCRIM = "scrim_alpha"
+        const val KEY_GLASS = "glass"
     }
 }

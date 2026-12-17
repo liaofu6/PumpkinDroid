@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceSettings
+import app.pumpkindroid.net.MultiDownload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,6 +39,8 @@ private data class Release(
     val assetName: String,
     val assetSize: Long,
     val assetUrl: String,
+    /** 自定义清单没写版本号时，直接视为有新版本。 */
+    val forced: Boolean = false,
 )
 
 /**
@@ -76,11 +79,11 @@ class UpdateManager(
             _state.update { it.copy(checking = true, message = if (quiet) it.message else null) }
             try {
                 val release = fetchLatest()
-                val newer = isNewer(release.tag, currentVersion())
+                val newer = release.forced || isNewer(release.tag, currentVersion())
                 _state.update {
                     it.copy(
                         checking = false,
-                        latestVersion = release.tag.removePrefix("v"),
+                        latestVersion = release.tag.removePrefix("v").ifBlank { "custom" },
                         notes = release.notes.take(1200),
                         available = newer,
                         assetName = release.assetName,
@@ -112,8 +115,18 @@ class UpdateManager(
             for (prefix in sources.downloadPrefixes()) {
                 val candidate = prefix + url
                 try {
-                    downloadTo(candidate, part, snapshot.assetSize) { fraction ->
-                        _state.update { it.copy(progress = fraction) }
+                    MultiDownload.download(
+                        url = candidate,
+                        target = part,
+                        threads = sources.threads.value,
+                        expected = snapshot.assetSize,
+                        onProgress = { fraction ->
+                            _state.update { it.copy(progress = fraction) }
+                        },
+                    )
+                    val size = part.length()
+                    if (size < 1024 || (snapshot.assetSize > 0 && size < snapshot.assetSize * 0.9)) {
+                        error("安装包不完整（$size 字节）")
                     }
                     check(part.renameTo(target)) { Loc.t("msg.cannotSaveEngine") }
                     _state.update { it.copy(downloading = false, progress = 1f) }
@@ -130,35 +143,6 @@ class UpdateManager(
                     message = Loc.t("settings.downloadFailed", lastError?.message ?: ""),
                 )
             }
-        }
-    }
-
-    private suspend fun downloadTo(url: String, target: File, expected: Long, onProgress: (Float) -> Unit) {
-        val conn = open(url)
-        val total = conn.contentLengthLong.takeIf { it > 0 } ?: expected
-        var done = 0L
-        var published = 0f
-        conn.inputStream.use { input ->
-            target.outputStream().use { output ->
-                val buffer = ByteArray(128 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    output.write(buffer, 0, read)
-                    done += read
-                    if (total > 0) {
-                        val fraction = (done.toFloat() / total).coerceIn(0f, 1f)
-                        if (fraction - published >= 0.01f) {
-                            published = fraction
-                            onProgress(fraction)
-                        }
-                    }
-                }
-            }
-        }
-        val size = target.length()
-        if (size < 1024 || (expected > 0 && size < expected * 0.9)) {
-            error("安装包不完整（$size 字节）")
         }
     }
 
@@ -180,8 +164,19 @@ class UpdateManager(
         cacheDir.listFiles().orEmpty().forEach { it.delete() }
     }
 
+    /** 优先用用户自定义的更新清单，失败再走 GitHub 与镜像。 */
     private fun fetchLatest(): Release {
         var lastError: Exception? = null
+        val manifestUrl = sources.customManifest.value.trim()
+        if (manifestUrl.isNotEmpty()) {
+            try {
+                val text = open(manifestUrl, "application/json").inputStream
+                    .bufferedReader().use { it.readText() }
+                return parseManifest(JSONObject(text))
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
         for (host in sources.apiHosts()) {
             try {
                 val conn = open("$host/repos/$repo/releases/latest", "application/vnd.github+json")
@@ -191,6 +186,25 @@ class UpdateManager(
             }
         }
         throw lastError ?: IllegalStateException("没有可用的更新源")
+    }
+
+    /**
+     * 自定义清单格式：{"version":"0.9.1","notes":"...","url":"https://.../app.apk","size":123}
+     * 其中 version、notes、size 可省略；省略 version 时直接当作有新版本。
+     */
+    private fun parseManifest(json: JSONObject): Release {
+        val url = json.optString("url").ifBlank { json.optString("apk") }
+        require(url.isNotBlank()) { "自定义清单缺少 url 字段" }
+        val version = json.optString("version").ifBlank { json.optString("tag") }
+        return Release(
+            tag = version,
+            notes = json.optString("notes").ifBlank { json.optString("body") },
+            assetName = json.optString("name").ifBlank { url.substringAfterLast('/').substringBefore('?') }
+                .ifBlank { "update.apk" },
+            assetSize = json.optLong("size"),
+            assetUrl = url,
+            forced = version.isBlank(),
+        )
     }
 
     private fun parseRelease(json: JSONObject): Release {

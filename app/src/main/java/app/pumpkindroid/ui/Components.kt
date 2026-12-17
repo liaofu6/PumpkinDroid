@@ -6,6 +6,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.pumpkindroid.data.Loc
@@ -77,13 +79,34 @@ fun SectionCard(
     content: @Composable () -> Unit,
 ) {
     val backdrop = LocalBackdrop.current
+    val glass = LocalGlass.current
+    val shape = RoundedCornerShape(if (glass) 22.dp else 18.dp)
+    val containerAlpha = when {
+        glass -> 0.55f
+        backdrop -> 0.90f
+        else -> 1f
+    }
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (glass) {
+                    Modifier.border(
+                        width = 1.dp,
+                        color = MaterialTheme.colorScheme.surface.luminance().let { tone ->
+                            // 亮色玻璃用高光白边，深色玻璃用低亮度描边，避免糊成一片
+                            if (tone > 0.55f) Color.White.copy(alpha = 0.75f)
+                            else Color.White.copy(alpha = 0.16f)
+                        },
+                        shape = shape,
+                    )
+                } else {
+                    Modifier
+                }
+            ),
+        shape = shape,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(
-                alpha = if (backdrop) 0.90f else 1f
-            )
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = containerAlpha)
         ),
     ) {
         Column(Modifier.padding(16.dp)) { content() }

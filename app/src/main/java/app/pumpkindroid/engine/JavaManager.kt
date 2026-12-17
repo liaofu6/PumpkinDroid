@@ -2,6 +2,8 @@ package app.pumpkindroid.engine
 
 import android.content.Context
 import app.pumpkindroid.data.Loc
+import app.pumpkindroid.data.SourceSettings
+import app.pumpkindroid.net.MultiDownload
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -53,7 +55,7 @@ private data class TermuxPackage(
  * Installs an Android-capable OpenJDK (Termux's openjdk-21 packages, extracted into app storage)
  * and downloads vanilla server jars from Mojang's version manifest.
  */
-class JavaManager(context: Context) {
+class JavaManager(context: Context, private val sources: SourceSettings) {
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -232,7 +234,14 @@ class JavaManager(context: Context) {
                             async(Dispatchers.IO) {
                                 val pkg = packages.getValue(name)
                                 val deb = File(cacheRoot, "$name.deb")
-                                download("$base/${pkg.path}", deb) { fraction ->
+                                MultiDownload.download(
+                                    url = "$base/${pkg.path}",
+                                    target = deb,
+                                    // 大包多开几路，小包保持单连接，避免同时占满连接数
+                                    threads = if (pkg.size > 6L * 1024 * 1024) 2 else 1,
+                                    expected = pkg.size,
+                                    userAgent = "Debian APT-HTTP/1.3 (2.4.12) PumpkinDroid",
+                                ) { fraction ->
                                     val downloaded = (pkg.size * fraction).toLong()
                                     val prior = doneBytes.get()
                                     val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
@@ -318,7 +327,12 @@ class JavaManager(context: Context) {
             try {
                 val meta = JSONObject(readText(version.metaUrl))
                 val url = meta.getJSONObject("downloads").getJSONObject("server").getString("url")
-                download(url, part) { fraction ->
+                MultiDownload.download(
+                    url = url,
+                    target = part,
+                    threads = sources.threads.value,
+                    expected = meta.getJSONObject("downloads").getJSONObject("server").optLong("size"),
+                ) { fraction ->
                     _state.update { it.copy(jarProgress = fraction) }
                 }
                 check(part.renameTo(target)) { "无法保存 jar" }
@@ -522,32 +536,6 @@ class JavaManager(context: Context) {
             "TMPDIR" to cacheRoot.absolutePath,
             "PATH" to "${File(home, "bin").absolutePath}:/system/bin:/system/xbin",
         )
-    }
-
-    private fun download(url: String, target: File, onProgress: (Float) -> Unit) {
-        val conn = open(url)
-        val total = conn.contentLengthLong
-        target.parentFile?.mkdirs()
-        var done = 0L
-        var lastPublished = 0f
-        conn.inputStream.use { input ->
-            target.outputStream().use { output ->
-                val buffer = ByteArray(256 * 1024)
-                while (true) {
-                    val read = input.read(buffer)
-                    if (read < 0) break
-                    output.write(buffer, 0, read)
-                    done += read
-                    if (total > 0) {
-                        val fraction = (done.toFloat() / total).coerceIn(0f, 1f)
-                        if (fraction - lastPublished >= 0.01f) {
-                            lastPublished = fraction
-                            onProgress(fraction)
-                        }
-                    }
-                }
-            }
-        }
     }
 
     private fun readText(url: String): String {

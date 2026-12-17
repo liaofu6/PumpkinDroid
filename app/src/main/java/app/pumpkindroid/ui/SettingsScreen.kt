@@ -6,6 +6,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -77,6 +79,13 @@ fun SettingsScreen(
     onClearBackdrop: () -> Unit,
     onSourceMode: (SourceMode) -> Unit,
     onLang: (Lang) -> Unit,
+    glass: Boolean,
+    customPrefix: String,
+    customManifest: String,
+    threads: Int,
+    onGlass: (Boolean) -> Unit,
+    onCustomLinks: (String, String) -> Unit,
+    onThreads: (Int) -> Unit,
 ) {
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -102,6 +111,7 @@ fun SettingsScreen(
         }
     }
     var showCustom by remember { mutableStateOf(false) }
+    var showLinks by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -236,6 +246,81 @@ fun SettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // 下载设置：自定义链接与线程数
+        item {
+            SectionCard {
+                Text(
+                    Loc.t("settings.download"),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    Loc.t("settings.downloadHint"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            Loc.t("settings.customLinks"),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (customPrefix.isBlank() && customManifest.isBlank()) {
+                                Loc.t("settings.customLinksNone")
+                            } else {
+                                listOfNotNull(
+                                    customPrefix.takeIf { it.isNotBlank() },
+                                    customManifest.takeIf { it.isNotBlank() },
+                                ).joinToString("\n")
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 4,
+                        )
+                    }
+                    OutlinedButton(onClick = { showLinks = true }) {
+                        Text(Loc.t("settings.customLinksEdit"))
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(
+                    Loc.t("settings.threads", threads),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    Loc.t("settings.threadsHint"),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 2, 4, 8).forEach { count ->
+                        FilterChip(
+                            selected = threads == count,
+                            onClick = { onThreads(count) },
+                            label = { Text("$count") },
+                        )
+                    }
+                }
+            }
+        }
+
+        // 液态玻璃
+        item {
+            SectionCard {
+                ToggleRow(
+                    title = Loc.t("settings.glass"),
+                    subtitle = Loc.t("settings.glassHint"),
+                    checked = glass,
+                    onCheckedChange = onGlass,
+                )
             }
         }
 
@@ -499,6 +584,61 @@ fun SettingsScreen(
             },
         )
     }
+    if (showLinks) {
+        CustomLinksDialog(
+            initialPrefix = customPrefix,
+            initialManifest = customManifest,
+            onDismiss = { showLinks = false },
+            onConfirm = { prefix, manifest ->
+                showLinks = false
+                onCustomLinks(prefix, manifest)
+            },
+        )
+    }
+}
+
+@Composable
+private fun CustomLinksDialog(
+    initialPrefix: String,
+    initialManifest: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String, String) -> Unit,
+) {
+    var prefix by remember { mutableStateOf(initialPrefix) }
+    var manifest by remember { mutableStateOf(initialManifest) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(Loc.t("settings.customLinksTitle")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                OutlinedTextField(
+                    value = prefix,
+                    onValueChange = { prefix = it.trim() },
+                    label = { Text(Loc.t("settings.customPrefix")) },
+                    supportingText = { Text(Loc.t("settings.customPrefixHint")) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = manifest,
+                    onValueChange = { manifest = it.trim() },
+                    label = { Text(Loc.t("settings.customManifest")) },
+                    supportingText = { Text(Loc.t("settings.customManifestHint")) },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(prefix, manifest) }) { Text(Loc.t("settings.apply")) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(Loc.t("action.cancel")) }
+        },
+    )
 }
 
 @Composable
