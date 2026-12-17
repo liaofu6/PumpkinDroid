@@ -1,6 +1,7 @@
 package app.pumpkindroid.ui
 
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -210,6 +211,17 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         }
+                    } else if (update.pageUrl != null) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(
+                            onClick = {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(update.pageUrl))
+                                    )
+                                }
+                            },
+                        ) { Text(Loc.t("settings.browserDownload")) }
                     }
                 }
 

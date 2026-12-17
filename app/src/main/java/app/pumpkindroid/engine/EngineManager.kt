@@ -101,55 +101,38 @@ class EngineManager(
             val dir = File(root, remote.id).apply { mkdirs() }
             try {
                 val part = File(dir, "pumpkin.part")
-                var lastError: Exception? = null
-                // 先并行测速，选最快的源，避免卡在慢镜像上
-                val prefixes = sources.downloadPrefixes()
-                val ordered = if (prefixes.size > 1) {
-                    MultiDownload.rankSources(prefixes, remote.url)
-                } else {
-                    prefixes
-                }
-                for (prefix in ordered) {
-                    try {
-                        MultiDownload.download(
-                            url = prefix + remote.url,
-                            target = part,
-                            threads = sources.threads.value,
-                            expected = remote.size,
-                            onProgress = { progress ->
-                                _state.update { it.copy(progress = progress) }
-                            },
-                        )
-                        val magic = part.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
-                        require(magic.contentEquals(ELF_MAGIC)) { Loc.t("msg.notExecutable") }
-                        val binary = File(dir, "pumpkin")
-                        binary.delete()
-                        check(part.renameTo(binary)) { Loc.t("msg.cannotSaveEngine") }
-                        binary.setExecutable(true, false)
-                        File(dir, "meta.json").writeText(
-                            JSONObject()
-                                .put("label", remote.label)
-                                .put("channel", remote.channel.label)
-                                .toString()
-                        )
-                        _state.update { it.copy(installed = scanInstalled(), downloadingId = null, progress = 1f) }
-                        return@launch
-                    } catch (e: Exception) {
-                        part.delete()
-                        lastError = e
-                    }
-                }
+                part.delete()
+                // 多源下载器自己会测速、按速度分包，并在变慢时换源续传
+                val candidates = sources.downloadPrefixes().map { it + remote.url }
+                MultiDownload.multiSourceDownload(
+                    urls = candidates,
+                    target = part,
+                    expected = remote.size,
+                    chunks = sources.threads.value.coerceAtLeast(2) * 2,
+                    onProgress = { progress ->
+                        _state.update { it.copy(progress = progress) }
+                    },
+                )
+                val magic = part.inputStream().use { stream -> ByteArray(4).also { stream.read(it) } }
+                require(magic.contentEquals(ELF_MAGIC)) { Loc.t("msg.notExecutable") }
+                val binary = File(dir, "pumpkin")
+                binary.delete()
+                check(part.renameTo(binary)) { Loc.t("msg.cannotSaveEngine") }
+                binary.setExecutable(true, false)
+                File(dir, "meta.json").writeText(
+                    JSONObject()
+                        .put("label", remote.label)
+                        .put("channel", remote.channel.label)
+                        .toString()
+                )
+                _state.update { it.copy(installed = scanInstalled(), downloadingId = null, progress = 1f) }
+            } catch (e: Exception) {
                 dir.deleteRecursively()
                 _state.update {
                     it.copy(
                         downloadingId = null,
-                        message = Loc.t("msg.downloadFailedMirror", lastError?.message ?: ""),
+                        message = Loc.t("msg.downloadFailedMirror", e.message ?: ""),
                     )
-                }
-            } catch (e: Exception) {
-                dir.deleteRecursively()
-                _state.update {
-                    it.copy(downloadingId = null, message = Loc.t("msg.downloadFailed", e.message ?: ""))
                 }
             }
         }

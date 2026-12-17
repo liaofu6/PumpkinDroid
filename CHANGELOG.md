@@ -9,6 +9,14 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.9.2 — 2026-12-17
+
+**Changed**
+
+- Downloads are now segmented across mirrors: the file is split into parts, each mirror gets a share proportional to its measured speed, and all capable mirrors download different parts at the same time. A part that slows down keeps its progress and continues from another mirror.
+- Falls back automatically to a single connection with resume when no mirror supports HTTP Range.
+- Added a "Download in browser (fallback)" button next to the update, for using an external download manager when every mirror is slow.
+
 ### 0.9.1 — 2026-12-17
 
 **Added**
@@ -152,6 +160,14 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.9.2 — 2026-12-17
+
+**变更**
+
+- 下载改为跨镜像分段：文件切成多段，按每个镜像的实测速度分配段数，支持分段的镜像同时各下一段；某一段变慢会保留进度换镜像接着下。
+- 没有镜像支持 HTTP Range 时，自动退回单连接 + 断点换源续传。
+- 更新旁新增「用浏览器下载（备用）」，镜像都慢时可以用外部下载器。
 
 ### 0.9.1 — 2026-12-17
 

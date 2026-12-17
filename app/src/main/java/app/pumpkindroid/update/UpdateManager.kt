@@ -34,6 +34,7 @@ data class UpdateState(
     /** 当前正在使用的源，直连时是 GitHub，镜像时是域名。 */
     val sourceName: String = "",
     val available: Boolean = false,
+    val pageUrl: String? = null,
     val message: String? = null,
 )
 
@@ -43,6 +44,7 @@ private data class Release(
     val assetName: String,
     val assetSize: Long,
     val assetUrl: String,
+    val pageUrl: String,
 )
 
 /**
@@ -91,6 +93,7 @@ class UpdateManager(
                         assetName = release.assetName,
                         assetSize = release.assetSize,
                         downloadUrl = release.assetUrl,
+                        pageUrl = release.pageUrl,
                         message = if (!quiet && !newer) Loc.t("settings.upToDate") else it.message,
                     )
                 }
@@ -113,58 +116,50 @@ class UpdateManager(
             _state.update { it.copy(downloading = true, progress = 0f, message = null) }
             val target = File(cacheDir, snapshot.assetName ?: "update.apk")
             val part = File(cacheDir, "${target.name}.part")
-            var lastError: Exception? = null
+            part.delete()
             _state.update { it.copy(speed = "", sourceName = "") }
-            // 多个源先并行测速，优先用最快的那一个，别一直卡在慢镜像上
-            val prefixes = sources.downloadPrefixes()
-            val ordered = if (prefixes.size > 1) {
-                MultiDownload.rankSources(prefixes, url)
-            } else {
-                prefixes
-            }
-            for (prefix in ordered) {
-                val candidate = prefix + url
-                try {
-                    _state.update { it.copy(sourceName = sourceLabel(prefix), speed = "") }
-                    val startedAt = System.currentTimeMillis()
-                    MultiDownload.download(
-                        url = candidate,
-                        target = part,
-                        threads = sources.threads.value,
-                        expected = snapshot.assetSize,
-                        onProgress = { fraction ->
-                            val elapsed = (System.currentTimeMillis() - startedAt) / 1000.0
-                            val speed = if (elapsed > 1 && snapshot.assetSize > 0) {
-                                String.format(
-                                    "%.2f MB/s",
-                                    fraction * snapshot.assetSize / elapsed / 1024 / 1024,
-                                )
-                            } else {
-                                ""
-                            }
-                            _state.update { it.copy(progress = fraction, speed = speed) }
-                        },
+            // 直接交给多源下载器：它会自己测速、按速度分包，并在变慢时换源续传
+            val candidates = sources.downloadPrefixes().map { it + url }
+            try {
+                MultiDownload.multiSourceDownload(
+                    urls = candidates,
+                    target = part,
+                    expected = snapshot.assetSize,
+                    chunks = sources.threads.value.coerceAtLeast(2) * 2,
+                    onProgress = { fraction ->
+                        _state.update { it.copy(progress = fraction) }
+                    },
+                    onRate = { rate ->
+                        _state.update { it.copy(speed = formatRate(rate)) }
+                    },
+                    onSource = { fullUrl ->
+                        _state.update { it.copy(sourceName = sourceLabel(fullUrl.removeSuffix(url))) }
+                    },
+                )
+                val size = part.length()
+                if (size < 1024 || (snapshot.assetSize > 0 && size < snapshot.assetSize * 0.9)) {
+                    error("安装包不完整（$size 字节）")
+                }
+                check(part.renameTo(target)) { Loc.t("msg.cannotSaveEngine") }
+                _state.update { it.copy(downloading = false, progress = 1f, speed = "") }
+                install(target)
+            } catch (e: Exception) {
+                part.delete()
+                _state.update {
+                    it.copy(
+                        downloading = false,
+                        speed = "",
+                        message = Loc.t("settings.downloadFailed", e.message ?: ""),
                     )
-                    val size = part.length()
-                    if (size < 1024 || (snapshot.assetSize > 0 && size < snapshot.assetSize * 0.9)) {
-                        error("安装包不完整（$size 字节）")
-                    }
-                    check(part.renameTo(target)) { Loc.t("msg.cannotSaveEngine") }
-                    _state.update { it.copy(downloading = false, progress = 1f, speed = "") }
-                    install(target)
-                    return@launch
-                } catch (e: Exception) {
-                    part.delete()
-                    lastError = e
                 }
             }
-            _state.update {
-                it.copy(
-                    downloading = false,
-                    message = Loc.t("settings.downloadFailed", lastError?.message ?: ""),
-                )
-            }
         }
+    }
+
+    private fun formatRate(bytesPerSecond: Long): String = when {
+        bytesPerSecond >= 1024L * 1024L -> String.format("%.2f MB/s", bytesPerSecond / 1024f / 1024f)
+        bytesPerSecond >= 1024L -> String.format("%.0f KB/s", bytesPerSecond / 1024f)
+        else -> ""
     }
 
     /** 把下载前缀显示成简短名字，便于用户判断正在走哪个源。 */
@@ -218,6 +213,7 @@ class UpdateManager(
                     assetName = name,
                     assetSize = asset.optLong("size"),
                     assetUrl = asset.getString("browser_download_url"),
+                    pageUrl = json.optString("html_url"),
                 )
             }
         }
