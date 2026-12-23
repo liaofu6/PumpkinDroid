@@ -24,10 +24,9 @@ import java.io.File
 import java.util.UUID
 
 /**
- * Owns every saved profile, the single live process, and the shared console buffers.
- *
- * MVP constraint: one server runs at a time. Running several would fight over the
- * port and over the phone's memory, and there is no UI yet to resolve either.
+ * Owns every saved profile, all live server processes, and the shared console buffers.
+ * Several servers may run at once as long as their ports differ; memory is shared and the UI
+ * warns when the combined heap gets too large for the device.
  */
 class ServerManager(
     context: Context,
@@ -119,12 +118,23 @@ class ServerManager(
         val profile = _profiles.value.firstOrNull { it.id == id } ?: return
         if (_states.value[id]?.isActive == true) return
 
-        val busy = _profiles.value.firstOrNull { other ->
-            other.id != id && _states.value[other.id]?.isActive == true
+        val portConflict = _profiles.value.firstOrNull { other ->
+            other.id != id && other.port == profile.port &&
+                _states.value[other.id]?.isActive == true
         }
-        if (busy != null) {
-            _notice.value = Loc.t("msg.busyServer", busy.name)
+        if (portConflict != null) {
+            _notice.value = Loc.t("msg.portBusy", portConflict.name, profile.port)
             return
+        }
+
+        // 多开时内存是共享的，超出机身内存太多会被系统直接杀掉，先提醒一下
+        val runningMemory = _profiles.value
+            .filter { it.id != id && _states.value[it.id]?.isActive == true }
+            .sumOf { it.memoryLimitMb }
+        val totalMb = totalMemoryMb()
+        val planned = runningMemory + profile.memoryLimitMb
+        if (runningMemory > 0 && planned > totalMb * 0.65) {
+            _notice.value = Loc.t("msg.memoryTotal", planned, totalMb)
         }
 
         val launchSpec = when (profile.engineKind) {
@@ -171,7 +181,7 @@ class ServerManager(
         _states.update { it + (id to RuntimeState()) }
         _logs.update { it + (id to emptyList()) }
         runtime.start()
-        ServerService.start(appContext, profile.name)
+        refreshService()
     }
 
     fun stop(id: String) {
@@ -214,13 +224,21 @@ class ServerManager(
     }
 
     private fun refreshService() {
-        val anyRunning = _states.value.values.any { it.isActive } ||
-            runtimes.values.any { it.isRunning }
-        if (anyRunning) {
-            ServerService.start(appContext, null)
-        } else {
+        val activeNames = _profiles.value
+            .filter { profile ->
+                _states.value[profile.id]?.isActive == true || runtimes[profile.id]?.isRunning == true
+            }
+            .map { it.name }
+        if (activeNames.isEmpty()) {
             ServerService.stop(appContext)
+            return
         }
+        val text = if (activeNames.size == 1) {
+            Loc.t("service.single", activeNames.first())
+        } else {
+            Loc.t("service.multi", activeNames.size)
+        }
+        ServerService.start(appContext, text)
     }
 
     private fun appendLog(id: String, line: String) {
@@ -293,6 +311,13 @@ class ServerManager(
         activity.getMemoryInfo(info)
         val totalMb = (info.totalMem / 1024 / 1024).toInt()
         return (totalMb / 4).coerceIn(512, 2048)
+    }
+
+    fun totalMemoryMb(): Int {
+        val activity = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+        val info = ActivityManager.MemoryInfo()
+        activity.getMemoryInfo(info)
+        return (info.totalMem / 1024 / 1024).toInt()
     }
 
     private companion object {

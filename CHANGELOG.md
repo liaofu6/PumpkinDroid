@@ -9,6 +9,19 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.10.0 — 2026-12-23
+
+**Added**
+
+- Multiple servers can run at the same time. Each keeps its own console, live status, memory readout and auto-restart behaviour.
+- The foreground notification summarises how many servers are running.
+- New monitoring dashboard on the home tab: fleet totals (active servers, players, memory against device RAM, average CPU) plus per-server panels with segmented memory/CPU/slot gauges, uptime and a 24-sample memory trend.
+
+**Changed**
+
+- Starting a server now checks for port conflicts and tells you which server already uses that port instead of blocking all multi-start.
+- A warning appears when the combined heap of all running servers exceeds 65% of the device RAM.
+
 ### 0.9.2 — 2026-12-17
 
 **Changed**
@@ -160,6 +173,19 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.10.0 — 2026-12-23
+
+**新增**
+
+- 支持同时运行多个服务器，每台都有独立的控制台、运行状态、内存占用和自动重启。
+- 前台通知会显示当前正在运行的服务器数量。
+- 主页改为监控仪表盘：顶部是集群总览（运行数、在线玩家、内存/机身内存、平均 CPU），每台服务器一张面板，带分段式的内存、CPU、玩家刻度，运行时长和 24 次采样的内存趋势条。
+
+**变更**
+
+- 启动时改为检查端口冲突，提示是哪个服务器占用了该端口，不再整体禁止多开。
+- 多台服务器的分配内存合计超过机身内存 65% 时会给出提醒。
 
 ### 0.9.2 — 2026-12-17
 

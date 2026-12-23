@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.app.NotificationCompat
 import app.pumpkindroid.MainActivity
 import app.pumpkindroid.R
+import app.pumpkindroid.data.Loc
 
 /**
  * Keeps the app process (and therefore the Pumpkin child process) alive while a server runs.
@@ -31,8 +32,8 @@ class ServerService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val serverName = intent?.getStringExtra(EXTRA_NAME)
-        startForeground(NOTIFICATION_ID, buildNotification(serverName))
+        val summary = intent?.getStringExtra(EXTRA_TEXT)
+        startForeground(NOTIFICATION_ID, buildNotification(summary))
         acquireLocks()
         return START_STICKY
     }
@@ -60,14 +61,14 @@ class ServerService : Service() {
         runCatching { wifiLock?.takeUnless { it.isHeld }?.acquire() }
     }
 
-    private fun buildNotification(serverName: String?): Notification {
+    private fun buildNotification(summary: String?): Notification {
         val open = PendingIntent.getActivity(
             this,
             0,
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val text = if (serverName.isNullOrBlank()) "服务器正在后台运行" else "「$serverName」正在后台运行"
+        val text = summary?.takeIf { it.isNotBlank() } ?: Loc.t("service.running")
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_pumpkin)
             .setContentTitle("PumpkinDroid")
@@ -93,10 +94,10 @@ class ServerService : Service() {
     companion object {
         private const val CHANNEL_ID = "pumpkin_servers"
         private const val NOTIFICATION_ID = 1001
-        private const val EXTRA_NAME = "server_name"
+        private const val EXTRA_TEXT = "server_summary"
 
-        fun start(context: Context, serverName: String?) {
-            val intent = Intent(context, ServerService::class.java).putExtra(EXTRA_NAME, serverName)
+        fun start(context: Context, text: String?) {
+            val intent = Intent(context, ServerService::class.java).putExtra(EXTRA_TEXT, text)
             runCatching { ContextCompat.startForegroundService(context, intent) }
         }
 

@@ -104,6 +104,7 @@ fun App() {
     var filesTick by remember { mutableIntStateOf(0) }
     var pendingDelete by remember { mutableStateOf<ServerProfile?>(null) }
     val host = remember { NetInfo.localIpv4() }
+    val deviceMemoryMb = remember { app.servers.totalMemoryMb() }
     val downloadedFiles = remember(filesTick, linkState.busy) { app.links.files() }
 
     val snackbar = remember { SnackbarHostState() }
@@ -226,12 +227,13 @@ fun App() {
                     onDelete = { pendingDelete = opened },
                     onSave = { updated -> app.servers.update(updated) },
                 )
-                tab == 0 -> ServersScreen(
+                tab == 0 -> ServersDashboard(
                     profiles = profiles,
                     states = states,
                     engineState = engineState,
                     host = host,
                     updateVersion = if (update.available) update.latestVersion else null,
+                    deviceMemoryMb = deviceMemoryMb,
                     onOpen = { openedId = it },
                     onStart = { app.servers.start(it) },
                     onStop = { app.servers.stop(it) },
@@ -336,201 +338,6 @@ fun App() {
     }
 }
 
-@Composable
-private fun ServersScreen(
-    profiles: List<ServerProfile>,
-    states: Map<String, RuntimeState>,
-    engineState: EngineState,
-    host: String?,
-    updateVersion: String?,
-    onOpen: (String) -> Unit,
-    onStart: (String) -> Unit,
-    onStop: (String) -> Unit,
-    onCreate: () -> Unit,
-    onGoEngine: () -> Unit,
-    onGoUpdate: () -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Column {
-                Text(
-                    text = "PumpkinDroid",
-                    style = MaterialTheme.typography.headlineLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = Loc.t("servers.subtitle"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (host != null) Loc.t("servers.lanAddress", host) else Loc.t("servers.noWifi"),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        if (updateVersion != null) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    ),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            Loc.t("servers.updateTitle", updateVersion),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            Loc.t("servers.updateBody"),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = onGoUpdate) { Text(Loc.t("servers.goUpdate")) }
-                    }
-                }
-            }
-        }
-
-        if (engineState.installed.isEmpty()) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(18.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        Text(
-                            Loc.t("servers.needEngineTitle"),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            Loc.t("servers.needEngineBody"),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = onGoEngine) { Text(Loc.t("servers.goEngine")) }
-                    }
-                }
-            }
-        }
-
-        if (profiles.isEmpty()) {
-            item {
-                SectionCard {
-                    Text(Loc.t("servers.emptyTitle"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        Loc.t("servers.emptyBody"),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    FilledTonalButton(onClick = onCreate) {
-                        Icon(Icons.Rounded.Add, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(Loc.t("servers.new"))
-                    }
-                }
-            }
-        }
-
-        items(profiles, key = { it.id }) { profile ->
-            val state = states[profile.id] ?: RuntimeState()
-            ServerCard(
-                profile = profile,
-                state = state,
-                host = host,
-                onOpen = { onOpen(profile.id) },
-                onStart = { onStart(profile.id) },
-                onStop = { onStop(profile.id) },
-            )
-        }
-
-        item { Spacer(Modifier.height(72.dp)) }
-    }
-}
-
-@Composable
-private fun ServerCard(
-    profile: ServerProfile,
-    state: RuntimeState,
-    host: String?,
-    onOpen: () -> Unit,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
-) {
-    SectionCard(modifier = Modifier.clickable(onClick = onOpen)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            StatusDot(state.status)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    profile.name,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    "${statusLabel(state.status)} · ${Loc.t("servers.port", profile.port)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (state.isActive) {
-                OutlinedButton(onClick = onStop) {
-                    Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(Loc.t("action.stop"))
-                }
-            } else {
-                FilledTonalButton(onClick = onStart) {
-                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(Loc.t("action.start"))
-                }
-            }
-        }
-        if (state.isActive) {
-            Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                LabeledValue(Loc.t("servers.players"), "${state.players}/${state.maxPlayers.coerceAtLeast(profile.maxPlayers)}")
-                LabeledValue(Loc.t("servers.memory"), if (state.memoryMb > 0) formatMb(state.memoryMb) else "--")
-                LabeledValue(Loc.t("servers.uptime"), formatUptime(state.startedAt))
-            }
-            if (host != null) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    Loc.t("servers.connect", host, profile.port),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        } else if (state.status == Status.Crashed) {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                state.error ?: Loc.t("servers.crashHint"),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-    }
-}
 
 @Composable
 private fun CreateServerDialog(

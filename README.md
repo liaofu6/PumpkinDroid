@@ -17,7 +17,7 @@ A launcher that runs a Minecraft server on an Android phone. It can download the
 - **Two engines**
   - Pumpkin (Rust): fetches the latest stable Android build from GitHub Releases. Light on memory.
   - Java vanilla: installs an Android OpenJDK (21 or 25) and downloads `server.jar` from Mojang's manifest. Still being adapted — see Known issues.
-- **Server management**: create, start, stop, restart, delete, edit settings anytime. One server at a time.
+- **Server management**: create, start, stop, restart, delete, edit settings anytime. Several servers can run at the same time as long as their ports differ.
 - **Console**: live logs, command input, quick commands (`list`, `save-all`, `whitelist`, …).
 - **Live status**: player count, version, memory usage, uptime, pinged every 3 seconds.
 - **Keep-alive**: foreground service + wake lock + high-performance Wi-Fi lock, so the server survives screen-off.
@@ -43,7 +43,7 @@ Requirements: Android 8.0 (API 26) or newer, **arm64** device (Pumpkin only ship
 
 - **Java vanilla server is still experimental**: it may fail to start, and behaviour differs between devices. Switching the runtime to Java 25 under **Engine** often helps with newer server versions. A failure report is shown after installation; use **Copy diagnostics** on the Engine tab when filing an issue.
 - Pumpkin only supports arm64 devices.
-- Only one server can run at a time.
+- Several servers can run at once when ports differ; they share the device's memory and CPU, so an overload may be killed by the system.
 - The app targets API 28 on purpose: Android 10+ forbids executing files from an app's private directory, and both the Java runtime and the Pumpkin binary run from there. That is why the app is distributed as a sideload APK, not through app stores.
 
 ### Build from source
@@ -127,7 +127,7 @@ No license specified yet. Please credit the author and link back to this reposit
 - **两种服务端引擎**
   - Pumpkin（Rust）：从 GitHub Releases 获取最新稳定版 Android 构建，轻量、省内存
   - Java 原版：自动安装 OpenJDK 21 或 25，从 Mojang 官方清单下载 server.jar（仍在适配中）
-- **服务器管理**：创建、启动、停止、重启、删除，参数随时编辑；同一时间只运行一个服务器
+- **服务器管理**：创建、启动、停止、重启、删除，参数随时编辑；端口不冲突时可以同时运行多个服务器
 - **控制台**：实时日志、命令输入、快捷命令（list / save-all / whitelist 等）
 - **运行状态**：在线人数、版本、内存占用、运行时长，3 秒一次状态 ping
 - **保活**：前台服务 + WakeLock + Wi-Fi 高性能锁，息屏后继续运行
@@ -152,7 +152,7 @@ No license specified yet. Please credit the author and link back to this reposit
 
 - **Java 原版服务端仍在适配中**：可能启动失败，不同机型表现不一致。较新的服务端版本建议在「引擎」页把运行时切到 Java 25 再试。安装失败的原因会显示在界面上，可在「引擎」页点「复制诊断信息」后反馈。
 - Pumpkin 引擎只支持 arm64 设备。
-- 同一时间只允许运行一个服务器。
+- 端口不冲突时可以同时运行多个服务器；它们共享机身内存和 CPU，负担过重会被系统回收。
 - `targetSdk` 故意保持为 28：Android 10+ 禁止从应用私有目录执行文件，而 Java 运行时和 Pumpkin 引擎都需要从那里启动。因此本项目只做侧载分发，不上架应用商店。
 
 ### 从源码构建

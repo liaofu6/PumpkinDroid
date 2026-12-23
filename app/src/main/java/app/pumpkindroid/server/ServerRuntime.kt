@@ -60,6 +60,10 @@ class ServerRuntime(
 
     private val warnedMemory = AtomicBoolean(false)
 
+    /** 上一次采样的 CPU 时间片和时刻，用来算增量和占用率。 */
+    private var lastCpuTicks = -1L
+    private var lastCpuAt = 0L
+
     val isRunning: Boolean
         get() = process != null
 
@@ -199,12 +203,17 @@ class ServerRuntime(
             }
 
             val memory = if (pid > 0) residentMegabytes(pid) else 0
+            val cpu = if (pid > 0) cpuPercent(pid) else 0f
             if (memory > 0) {
-                state = state.copy(memoryMb = memory)
+                val history = (state.memoryHistory + memory).takeLast(HISTORY_SIZE)
+                state = state.copy(memoryMb = memory, cpuPercent = cpu, memoryHistory = history)
                 onState(state)
                 if (memory > profile.memoryLimitMb && warnedMemory.compareAndSet(false, true)) {
                     onLog(Loc.t("msg.memoryWarn", memory, profile.memoryLimitMb))
                 }
+            } else if (cpu > 0f) {
+                state = state.copy(cpuPercent = cpu)
+                onState(state)
             }
         }
     }
@@ -221,6 +230,26 @@ class ServerRuntime(
         val pages = statm[1].toLong()
         (pages * 4096 / 1024 / 1024).toInt()
     }.getOrDefault(0)
+
+    /**
+     * 从 /proc/<pid>/stat 读取累计 CPU 时间片，和 3 秒前的采样做差，
+     * 按核数折算成整机 CPU 百分比。
+     */
+    private fun cpuPercent(pid: Long): Float = runCatching {
+        val stat = File("/proc/$pid/stat").readText()
+        val fields = stat.substringAfter(") ").split(" ")
+        if (fields.size < 13) return@runCatching 0f
+        val ticks = fields[11].toLong() + fields[12].toLong()
+        val now = System.currentTimeMillis()
+        val previousTicks = lastCpuTicks
+        val previousAt = lastCpuAt
+        lastCpuTicks = ticks
+        lastCpuAt = now
+        if (previousTicks < 0 || previousAt <= 0L) return@runCatching 0f
+        val elapsed = (now - previousAt).coerceAtLeast(1)
+        val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+        ((ticks - previousTicks) * 1000.0 / elapsed / cores).toFloat()
+    }.getOrDefault(0f).coerceIn(0f, 100f)
 
     private fun spawn(): Process = when (val spec = launch) {
         is LaunchSpec.Pumpkin -> spawnPumpkin(spec.binary)
@@ -304,5 +333,9 @@ class ServerRuntime(
                 .apply { environment().putAll(builder.environment()) }
                 .start()
         }
+    }
+
+    private companion object {
+        const val HISTORY_SIZE = 24
     }
 }

@@ -33,6 +33,10 @@ data class RuntimeState(
     val maxPlayers: Int = 0,
     val version: String = "",
     val error: String? = null,
+    /** 进程 CPU 占用，按整机核数折算成百分比。 */
+    val cpuPercent: Float = 0f,
+    /** 最近几十次采样的内存占用，用于仪表盘的趋势条。 */
+    val memoryHistory: List<Int> = emptyList(),
 ) {
     val isActive: Boolean
         get() = status == Status.Starting || status == Status.Running || status == Status.Stopping
