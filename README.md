@@ -1,16 +1,27 @@
 # PumpkinDroid
 
+![version](https://img.shields.io/badge/version-0.10.0-orange)
+![platform](https://img.shields.io/badge/platform-Android%208.0%2B%20arm64-green)
+![ui](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
+![license](https://img.shields.io/badge/license-source--available-lightgrey)
+
 **[English](#english)** · **[简体中文](#简体中文)**
 
 ---
 
 ## English
 
-A launcher that runs a Minecraft server on an Android phone. It can download the Rust-based [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) engine, or install a vanilla Java server and run it locally on the device.
+Run a Minecraft server on an Android phone — no root, no PC, no paid hosting. PumpkinDroid downloads the Rust-based [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) engine or installs a vanilla Java server, then keeps it running in the background while you watch live memory, CPU and player stats.
 
 > Author: liaofu6 · Not affiliated with Mojang or the Pumpkin project. Please follow the Minecraft EULA.
 >
 > **Java server status: work in progress.** On some devices/ROMs the Java server still fails to start. Pumpkin is the recommended engine for now.
+
+**Highlights**
+
+- Multiple servers at once, each with its own console and live dashboard panel.
+- Runs in the background with a foreground service and wake locks.
+- Bilingual UI, liquid-glass appearance, built-in multi-source downloads.
 
 ### Features
 
@@ -18,6 +29,7 @@ A launcher that runs a Minecraft server on an Android phone. It can download the
   - Pumpkin (Rust): fetches the latest stable Android build from GitHub Releases. Light on memory.
   - Java vanilla: installs an Android OpenJDK (21 or 25) and downloads `server.jar` from Mojang's manifest. Still being adapted — see Known issues.
 - **Server management**: create, start, stop, restart, delete, edit settings anytime. Several servers can run at the same time as long as their ports differ.
+- **Monitoring dashboard**: fleet totals for active servers, players, memory against device RAM and average CPU, plus a per-server panel with segmented memory/CPU/slot gauges, uptime and a 24-sample memory trend.
 - **Console**: live logs, command input, quick commands (`list`, `save-all`, `whitelist`, …).
 - **Live status**: player count, version, memory usage, uptime, pinged every 3 seconds.
 - **Keep-alive**: foreground service + wake lock + high-performance Wi-Fi lock, so the server survives screen-off.
@@ -31,8 +43,10 @@ A launcher that runs a Minecraft server on an Android phone. It can download the
 ### Install
 
 1. Download the latest `PumpkinDroid-x.y.z-debug.apk` from [Releases](https://github.com/liaofu6/PumpkinDroid/releases/latest).
-   If GitHub is slow or blocked, use a mirror:
-   `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/latest/download/PumpkinDroid-0.7.1-debug.apk`
+   If GitHub is slow or blocked, open the mirror of the release page:
+   `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/latest`
+   or point the mirror at the APK directly, e.g.
+   `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/download/v0.10.0/PumpkinDroid-0.10.0-debug.apk`
 2. Allow installing from unknown sources, then install.
 3. Open the app → **Engine** tab to download an engine → **Server** tab to create and start a server.
 4. Future releases can be installed from **Settings → Software update**.
@@ -116,11 +130,17 @@ No license specified yet. Please credit the author and link back to this reposit
 
 ## 简体中文
 
-在 Android 手机上运行 Minecraft 服务端的启动器。支持 Rust 编写的 [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) 引擎，也可以安装官方 Java 原版服务端在手机本地运行。
+在 Android 手机上直接运行 Minecraft 服务端——不用 root、不用电脑、不用买服务器。PumpkinDroid 会下载 Rust 编写的 [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) 引擎，或者安装官方 Java 原版服务端，然后把它挂在后台运行，同时实时显示内存、CPU 和在线玩家。
 
 > 作者：liaofu6 · 本项目与 Mojang、Pumpkin 官方无关联，请自行遵守 Minecraft EULA。
 >
 > **Java 原版状态：适配中。** 部分机型/系统上仍可能无法启动，建议优先使用 Pumpkin 引擎。
+
+**亮点**
+
+- 多台服务器同时运行，每台都有独立控制台和仪表盘面板。
+- 前台服务 + WakeLock 保活，息屏后继续跑。
+- 界面中英双语、液态玻璃外观、内置多源分段下载。
 
 ### 功能
 
@@ -128,6 +148,7 @@ No license specified yet. Please credit the author and link back to this reposit
   - Pumpkin（Rust）：从 GitHub Releases 获取最新稳定版 Android 构建，轻量、省内存
   - Java 原版：自动安装 OpenJDK 21 或 25，从 Mojang 官方清单下载 server.jar（仍在适配中）
 - **服务器管理**：创建、启动、停止、重启、删除，参数随时编辑；端口不冲突时可以同时运行多个服务器
+- **监控仪表盘**：顶部显示运行数、在线玩家、内存/机身内存、平均 CPU；每台服务器一张面板，带分段式的内存、CPU、玩家刻度、运行时长和 24 次采样的内存趋势
 - **控制台**：实时日志、命令输入、快捷命令（list / save-all / whitelist 等）
 - **运行状态**：在线人数、版本、内存占用、运行时长，3 秒一次状态 ping
 - **保活**：前台服务 + WakeLock + Wi-Fi 高性能锁，息屏后继续运行
@@ -141,7 +162,8 @@ No license specified yet. Please credit the author and link back to this reposit
 ### 安装
 
 1. 到 [Releases](https://github.com/liaofu6/PumpkinDroid/releases/latest) 下载最新的 `PumpkinDroid-x.y.z-debug.apk`
-   GitHub 访问困难时可用镜像：`https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/latest/download/PumpkinDroid-0.7.1-debug.apk`
+   GitHub 访问困难时，可以打开镜像后的 Release 页面：`https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/latest`
+   或用镜像直链下载，例如 `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/download/v0.10.0/PumpkinDroid-0.10.0-debug.apk`
 2. 允许「安装未知来源应用」后安装
 3. 打开应用 →「引擎」页下载引擎 →「服务器」页新建并启动
 4. 之后有新版本时，「设置 → 软件更新」里可以直接下载安装
