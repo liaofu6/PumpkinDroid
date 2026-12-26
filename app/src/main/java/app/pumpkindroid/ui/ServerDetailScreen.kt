@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -79,6 +80,8 @@ import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.engine.InstalledEngine
 import app.pumpkindroid.engine.JavaState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -91,6 +94,8 @@ fun ServerDetailScreen(
     engines: List<InstalledEngine>,
     javaState: JavaState,
     mods: List<File>,
+    worldStatus: String,
+    worldSizeProvider: () -> Long,
     host: String?,
     onBack: () -> Unit,
     onStart: () -> Unit,
@@ -100,6 +105,9 @@ fun ServerDetailScreen(
     onImportMods: (List<Uri>) -> Unit,
     onToggleMod: (File) -> Unit,
     onDeleteMod: (File) -> Unit,
+    onImportWorldZip: (Uri) -> Unit,
+    onImportWorldFolder: (Uri) -> Unit,
+    onExportWorld: (Uri) -> Unit,
     onDelete: () -> Unit,
     onSave: (ServerProfile) -> Unit,
 ) {
@@ -235,6 +243,16 @@ fun ServerDetailScreen(
                     onImport = onImportMods,
                     onToggle = onToggleMod,
                     onDelete = onDeleteMod,
+                )
+            }
+
+            item {
+                WorldCard(
+                    status = worldStatus,
+                    sizeProvider = worldSizeProvider,
+                    onImportZip = onImportWorldZip,
+                    onImportFolder = onImportWorldFolder,
+                    onExport = onExportWorld,
                 )
             }
 
@@ -525,6 +543,81 @@ private fun ModsCard(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun WorldCard(
+    status: String,
+    sizeProvider: () -> Long,
+    onImportZip: (Uri) -> Unit,
+    onImportFolder: (Uri) -> Unit,
+    onExport: (Uri) -> Unit,
+) {
+    val zipPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onImportZip(uri) }
+    val folderPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri -> if (uri != null) onImportFolder(uri) }
+    val exportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/zip")
+    ) { uri -> if (uri != null) onExport(uri) }
+
+    val worldSize by produceState(initialValue = 0L, status) {
+        value = withContext(Dispatchers.IO) { sizeProvider() }
+    }
+
+    SectionCard {
+        Text(
+            Loc.t("world.title"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            Loc.t("world.hint"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            Loc.t("world.size", formatSize(worldSize)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                onClick = {
+                    zipPicker.launch(
+                        arrayOf(
+                            "application/zip",
+                            "application/x-zip-compressed",
+                            "application/octet-stream",
+                            "*/*",
+                        )
+                    )
+                },
+                enabled = status.isEmpty(),
+            ) { Text(Loc.t("world.importZip"), maxLines = 1) }
+            OutlinedButton(
+                onClick = { folderPicker.launch(null) },
+                enabled = status.isEmpty(),
+            ) { Text(Loc.t("world.importFolder"), maxLines = 1) }
+        }
+        Spacer(Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = { exportPicker.launch("world-save.zip") },
+            enabled = status.isEmpty(),
+        ) { Text(Loc.t("world.export")) }
+        if (status.isNotEmpty()) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                status,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

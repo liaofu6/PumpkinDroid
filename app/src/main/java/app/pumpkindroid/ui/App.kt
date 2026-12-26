@@ -88,6 +88,7 @@ fun App() {
     val states by app.servers.states.collectAsStateWithLifecycle()
     val logs by app.servers.logs.collectAsStateWithLifecycle()
     val mods by app.servers.mods.collectAsStateWithLifecycle()
+    val worldStatus by app.servers.worldStatus.collectAsStateWithLifecycle()
     val notice by app.servers.notice.collectAsStateWithLifecycle()
     val engineState by app.engine.state.collectAsStateWithLifecycle()
     val javaState by app.java.state.collectAsStateWithLifecycle()
@@ -97,6 +98,7 @@ fun App() {
     val customPrefix by app.sources.customPrefix.collectAsStateWithLifecycle()
     val threads by app.sources.threads.collectAsStateWithLifecycle()
     val lang by app.language.lang.collectAsStateWithLifecycle()
+    val shizukuState by app.shizuku.state.collectAsStateWithLifecycle()
     val linkState by app.links.state.collectAsStateWithLifecycle()
 
     var tab by rememberSaveable { mutableIntStateOf(0) }
@@ -216,6 +218,8 @@ fun App() {
                     engines = engineState.installed,
                     javaState = javaState,
                     mods = mods[opened.id].orEmpty(),
+                    worldStatus = worldStatus[opened.id].orEmpty(),
+                    worldSizeProvider = { app.servers.worldSize(opened.id) },
                     engineLabel = if (opened.engineKind == EngineKind.Java) {
                         val loader = if (opened.modLoader == ModLoader.Fabric) "Fabric " else "原版 "
                         "$loader${opened.javaJar ?: "未选择"}"
@@ -231,6 +235,9 @@ fun App() {
                     onImportMods = { uris -> app.servers.importMods(opened.id, uris) },
                     onToggleMod = { file -> app.servers.toggleMod(opened.id, file) },
                     onDeleteMod = { file -> app.servers.deleteMod(opened.id, file) },
+                    onImportWorldZip = { uri -> app.servers.importWorldZip(opened.id, uri) },
+                    onImportWorldFolder = { uri -> app.servers.importWorldFolder(opened.id, uri) },
+                    onExportWorld = { uri -> app.servers.exportWorld(opened.id, uri) },
                     onDelete = { pendingDelete = opened },
                     onSave = { updated -> app.servers.update(updated) },
                 )
@@ -293,6 +300,11 @@ fun App() {
                     onCustomPrefix = { app.sources.setCustomPrefix(it) },
                     onThreads = { app.sources.setThreads(it) },
                     onOpenDownloader = { showDownloader = true },
+                    shizuku = shizukuState,
+                    onShizukuRefresh = { app.shizuku.refresh() },
+                    onShizukuOpen = { app.shizuku.openShizuku() },
+                    onShizukuRequest = { app.shizuku.requestPermission() },
+                    onShizukuKeepAlive = { app.shizuku.runKeepAlive() },
                 )
             }
         }

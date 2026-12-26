@@ -1,6 +1,6 @@
 # PumpkinDroid
 
-![version](https://img.shields.io/badge/version-0.11.1-orange)
+![version](https://img.shields.io/badge/version-0.12.0-orange)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B%20arm64-green)
 ![ui](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
 ![license](https://img.shields.io/badge/license-source--available-lightgrey)
@@ -30,6 +30,8 @@ Run a Minecraft server on an Android phone — no root, no PC, no paid hosting. 
   - Java vanilla: installs an Android OpenJDK (21 or 25) and downloads `server.jar` from Mojang's manifest. Still being adapted — see Known issues.
 - **Server management**: create, start, stop, restart, delete, edit settings anytime. Several servers can run at the same time as long as their ports differ.
 - **Fabric & mods**: pick Fabric as the Java loader and the official installer runs on first start; the Mods card imports `.jar` mods, toggles them on/off and deletes them.
+- **World import & export**: import a Minecraft save from a zip or folder into a server (old world kept as `.bak`), or export the current world as a zip.
+- **Shizuku boost** (optional): silent update install, keep-alive tuning and port checks when Shizuku is available; falls back cleanly otherwise.
 - **Monitoring dashboard**: fleet totals for active servers, players, memory against device RAM and average CPU, plus a per-server panel with segmented memory/CPU/slot gauges, uptime and a 24-sample memory trend.
 - **Console**: live logs, command input, quick commands (`list`, `save-all`, `whitelist`, …).
 - **Live status**: player count, version, memory usage, uptime, pinged every 3 seconds.
@@ -151,6 +153,8 @@ No license specified yet. Please credit the author and link back to this reposit
   - Java 原版：自动安装 OpenJDK 21 或 25，从 Mojang 官方清单下载 server.jar（仍在适配中）
 - **服务器管理**：创建、启动、停止、重启、删除，参数随时编辑；端口不冲突时可以同时运行多个服务器
 - **Fabric 与模组**：Java 服务端可以把加载器切到 Fabric，首次启动自动运行官方安装器；服务器页的「模组」卡片可导入 `.jar`、启用/禁用和删除
+- **存档导入与导出**：从 zip 或文件夹导入自己的 Minecraft 存档（旧存档自动备份为 `.bak`），也能把当前存档导出成 zip
+- **Shizuku 增强**（可选）：有 Shizuku 时可静默安装更新、自动保活加固和端口检查；不可用时自动降级
 - **监控仪表盘**：顶部显示运行数、在线玩家、内存/机身内存、平均 CPU；每台服务器一张面板，带分段式的内存、CPU、玩家刻度、运行时长和 24 次采样的内存趋势
 - **控制台**：实时日志、命令输入、快捷命令（list / save-all / whitelist 等）
 - **运行状态**：在线人数、版本、内存占用、运行时长，3 秒一次状态 ping

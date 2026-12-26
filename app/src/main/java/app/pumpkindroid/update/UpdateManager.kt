@@ -6,6 +6,7 @@ import androidx.core.content.FileProvider
 import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceSettings
 import app.pumpkindroid.net.MultiDownload
+import app.pumpkindroid.shizuku.ShizukuManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,6 +56,7 @@ class UpdateManager(
     context: Context,
     private val repo: String,
     private val sources: SourceSettings,
+    private val shizuku: ShizukuManager? = null,
 ) {
 
     private val appContext = context.applicationContext
@@ -171,6 +173,32 @@ class UpdateManager(
         }
 
     fun install(file: File) {
+        val sh = shizuku
+        if (sh != null && sh.state.value.running && sh.state.value.granted) {
+            scope.launch {
+                if (sh.awaitBound(2500)) {
+                    _state.update { it.copy(message = Loc.t("update.silentInstalling")) }
+                    val result = sh.silentInstall(file)
+                    val ok = result.exitCode == 0 && (
+                        result.output.contains("Success", ignoreCase = true) ||
+                            result.output.contains("成功")
+                        )
+                    if (ok) {
+                        _state.update { it.copy(message = Loc.t("update.silentDone")) }
+                        return@launch
+                    }
+                    _state.update {
+                        it.copy(message = Loc.t("update.silentFailed", result.output.trim().take(160)))
+                    }
+                }
+                launchInstaller(file)
+            }
+        } else {
+            launchInstaller(file)
+        }
+    }
+
+    private fun launchInstaller(file: File) {
         runCatching {
             val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
             val intent = Intent(Intent.ACTION_VIEW).apply {

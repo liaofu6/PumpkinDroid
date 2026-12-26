@@ -8,6 +8,7 @@ import app.pumpkindroid.download.LinkDownloadManager
 import app.pumpkindroid.engine.EngineManager
 import app.pumpkindroid.engine.JavaManager
 import app.pumpkindroid.server.ServerManager
+import app.pumpkindroid.shizuku.ShizukuManager
 import app.pumpkindroid.update.UpdateManager
 
 class PumpkinApp : Application() {
@@ -36,6 +37,9 @@ class PumpkinApp : Application() {
     lateinit var links: LinkDownloadManager
         private set
 
+    lateinit var shizuku: ShizukuManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         appearance = AppearanceManager(this)
@@ -43,8 +47,9 @@ class PumpkinApp : Application() {
         sources = SourceSettings(this)
         engine = EngineManager(this, sources)
         java = JavaManager(this, sources)
-        servers = ServerManager(this, engine, java)
-        updates = UpdateManager(this, "liaofu6/PumpkinDroid", sources)
+        shizuku = ShizukuManager(this)
+        servers = ServerManager(this, engine, java, shizuku)
+        updates = UpdateManager(this, "liaofu6/PumpkinDroid", sources, shizuku)
         links = LinkDownloadManager(this, sources)
         engine.refresh()
         java.refreshVersions()

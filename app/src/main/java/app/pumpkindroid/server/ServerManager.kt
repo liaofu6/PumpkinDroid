@@ -1,8 +1,10 @@
 package app.pumpkindroid.server
 
 import android.app.ActivityManager
+import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import app.pumpkindroid.data.EngineKind
 import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.ModLoader
@@ -11,6 +13,7 @@ import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.service.ServerService
 import app.pumpkindroid.engine.EngineManager
 import app.pumpkindroid.engine.JavaManager
+import app.pumpkindroid.shizuku.ShizukuManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,8 +25,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 /**
  * Owns every saved profile, all live server processes, and the shared console buffers.
@@ -34,6 +41,7 @@ class ServerManager(
     context: Context,
     private val engine: EngineManager,
     private val javaManager: JavaManager,
+    private val shizuku: ShizukuManager,
 ) {
 
     private val appContext = context.applicationContext
@@ -56,6 +64,10 @@ class ServerManager(
     /** 每个服务器 mods 目录里的 jar，启用中的和 .disabled 的都会列出来。 */
     private val _mods = MutableStateFlow<Map<String, List<File>>>(emptyMap())
     val mods: StateFlow<Map<String, List<File>>> = _mods.asStateFlow()
+
+    /** 存档导入/导出的进行中状态文本，空字符串表示空闲。 */
+    private val _worldStatus = MutableStateFlow<Map<String, String>>(emptyMap())
+    val worldStatus: StateFlow<Map<String, String>> = _worldStatus.asStateFlow()
 
     private val runtimes = HashMap<String, ServerRuntime>()
     private val crashHistory = HashMap<String, ArrayDeque<Long>>()
@@ -221,7 +233,7 @@ class ServerManager(
 
     fun start(id: String) {
         val profile = _profiles.value.firstOrNull { it.id == id } ?: return
-        if (_states.value[id]?.isActive == true) return
+        if (_states.value[id]?.isActive == true || preparing.contains(id)) return
 
         val portConflict = _profiles.value.firstOrNull { other ->
             other.id != id && other.port == profile.port &&
@@ -243,7 +255,7 @@ class ServerManager(
         }
 
         val dir = serverDir(profile.id).apply { mkdirs() }
-        when (profile.engineKind) {
+        val action: () -> Unit = when (profile.engineKind) {
             EngineKind.Pumpkin -> {
                 if (!engine.supported) {
                     _notice.value = Loc.t("msg.onlyArm64")
@@ -254,7 +266,7 @@ class ServerManager(
                     _notice.value = Loc.t("msg.needEngine")
                     return
                 }
-                launchRuntime(profile, LaunchSpec.Pumpkin(installed.file))
+                { launchRuntime(profile, LaunchSpec.Pumpkin(installed.file)) }
             }
             EngineKind.Java -> {
                 if (!javaManager.isJreReady() || !javaManager.javaBin.isFile) {
@@ -267,15 +279,44 @@ class ServerManager(
                     return
                 }
                 if (profile.modLoader == ModLoader.Fabric) {
-                    startFabric(profile, dir)
+                    { startFabric(profile, dir) }
                 } else {
-                    launchRuntime(
-                        profile,
-                        LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar, javaManager.libraryPath()),
-                    )
+                    {
+                        launchRuntime(
+                            profile,
+                            LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar, javaManager.libraryPath()),
+                        )
+                    }
                 }
             }
         }
+        withPortCheck(profile, action)
+    }
+
+    /** 启动前检查端口是否被其他进程监听：直接尝试 bind 一下，不依赖 Shizuku。 */
+    private fun withPortCheck(profile: ServerProfile, action: () -> Unit) {
+        val id = profile.id
+        preparing += id
+        scope.launch {
+            val busy = isPortOccupied(profile.port)
+            if (!preparing.remove(id)) return@launch
+            if (busy == true) {
+                _notice.value = Loc.t("msg.portBusyExternal", profile.port)
+            } else {
+                action()
+            }
+        }
+    }
+
+    /** 返回 true 表示端口被占，false 表示可用，null 表示无法判断（放行）。 */
+    private fun isPortOccupied(port: Int): Boolean? = runCatching {
+        java.net.ServerSocket().use { socket ->
+            socket.reuseAddress = true
+            socket.bind(java.net.InetSocketAddress(port))
+            false
+        }
+    }.getOrElse { e ->
+        if (e is java.net.BindException) true else null
     }
 
     /** Fabric 首次启动前要先跑官方安装器，把加载器和依赖库下载到服务器目录。 */
@@ -317,6 +358,10 @@ class ServerManager(
     private fun launchRuntime(profile: ServerProfile, launchSpec: LaunchSpec) {
         val id = profile.id
         val dir = serverDir(id).apply { mkdirs() }
+        // 有 Shizuku 授权时顺手做一次保活加固（白名单 / appops / 待机桶）
+        if (shizuku.state.value.granted) {
+            scope.launch { runCatching { shizuku.applyKeepAlive() } }
+        }
         val runtime = ServerRuntime(
             context = appContext,
             profile = profile,
@@ -466,6 +511,236 @@ class ServerManager(
             )
         }
     }.getOrDefault(emptyList())
+
+    // ---- 存档导入 / 导出 ----
+
+    /** 当前存档目录 `<serverDir>/<level-name>`，兼容 Java 的 server.properties 和 Pumpkin 的 pumpkin.toml。 */
+    fun worldDir(id: String): File = File(serverDir(id), levelName(id))
+
+    fun worldSize(id: String): Long {
+        val dir = worldDir(id)
+        if (!dir.isDirectory) return 0L
+        return runCatching {
+            dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+        }.getOrDefault(0L)
+    }
+
+    fun levelName(id: String): String {
+        val dir = serverDir(id)
+        val profile = _profiles.value.firstOrNull { it.id == id }
+        if (profile?.engineKind == EngineKind.Java) {
+            val name = runCatching {
+                File(dir, "server.properties").takeIf { it.isFile }?.readLines().orEmpty()
+                    .firstOrNull { it.trim().startsWith("level-name=") }
+                    ?.substringAfter('=')
+                    ?.trim()
+            }.getOrNull()
+            if (!name.isNullOrBlank() && isSafeLevelName(name)) return name
+        } else {
+            val name = runCatching {
+                val text = File(dir, "pumpkin.toml").takeIf { it.isFile }?.readText().orEmpty()
+                Regex("(?m)^\\s*default_level_name\\s*=\\s*\"([^\"]+)\"").find(text)?.groupValues?.get(1)
+            }.getOrNull()
+            if (!name.isNullOrBlank() && isSafeLevelName(name)) return name
+        }
+        return "world"
+    }
+
+    private fun isSafeLevelName(name: String): Boolean =
+        name.isNotBlank() && !name.contains('/') && !name.contains('\\') && name != "." && name != ".."
+
+    /** 导入 zip 存档（支持 level.dat 在根目录、world/ 内或任意单层目录内）。 */
+    fun importWorldZip(id: String, uri: Uri) {
+        if (!beginWorldOp(id)) return
+        scope.launch {
+            val cacheZip = File(appContext.cacheDir, "world_import_$id.zip")
+            val temp = File(serverDir(id), "world_importing")
+            try {
+                setWorldStatus(id, Loc.t("world.importing"))
+                cacheZip.delete()
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
+                    cacheZip.outputStream().use { output -> input.copyTo(output, 128 * 1024) }
+                } ?: error(Loc.t("world.importFailed", "无法读取所选文件"))
+                temp.deleteRecursively()
+                temp.mkdirs()
+                extractZipWorld(cacheZip, temp)
+                finishWorldImport(id, temp)
+                setWorldStatus(id, "")
+                _notice.value = Loc.t("world.imported")
+            } catch (e: Exception) {
+                setWorldStatus(id, "")
+                _notice.value = Loc.t("world.importFailed", e.message ?: "")
+            } finally {
+                cacheZip.delete()
+                temp.deleteRecursively()
+            }
+        }
+    }
+
+    /** 导入文件夹存档（系统文件选择器里选中存档文件夹，里面应有 level.dat）。 */
+    fun importWorldFolder(id: String, uri: Uri) {
+        if (!beginWorldOp(id)) return
+        scope.launch {
+            val temp = File(serverDir(id), "world_importing")
+            try {
+                setWorldStatus(id, Loc.t("world.importing"))
+                temp.deleteRecursively()
+                temp.mkdirs()
+                copyDocumentTree(uri, temp)
+                finishWorldImport(id, temp)
+                setWorldStatus(id, "")
+                _notice.value = Loc.t("world.imported")
+            } catch (e: Exception) {
+                setWorldStatus(id, "")
+                _notice.value = Loc.t("world.importFailed", e.message ?: "")
+            } finally {
+                temp.deleteRecursively()
+            }
+        }
+    }
+
+    /** 把当前存档打包成 zip 写到用户选择的 Uri。 */
+    fun exportWorld(id: String, uri: Uri) {
+        if (!beginWorldOp(id)) return
+        scope.launch {
+            try {
+                setWorldStatus(id, Loc.t("world.exporting"))
+                val dir = worldDir(id)
+                require(dir.isDirectory && File(dir, "level.dat").isFile) { Loc.t("world.noWorld") }
+                appContext.contentResolver.openOutputStream(uri)?.use { raw ->
+                    ZipOutputStream(BufferedOutputStream(raw)).use { zos ->
+                        dir.walkTopDown().forEach { file ->
+                            if (!file.isFile) return@forEach
+                            val relative = file.relativeTo(dir).path.replace('\\', '/')
+                            zos.putNextEntry(ZipEntry(relative))
+                            file.inputStream().use { it.copyTo(zos, 128 * 1024) }
+                            zos.closeEntry()
+                        }
+                    }
+                } ?: error("无法写入目标文件")
+                setWorldStatus(id, "")
+                _notice.value = Loc.t("world.exported")
+            } catch (e: Exception) {
+                setWorldStatus(id, "")
+                _notice.value = Loc.t("world.exportFailed", e.message ?: "")
+            }
+        }
+    }
+
+    private fun beginWorldOp(id: String): Boolean {
+        if (worldStatus.value[id].orEmpty().isNotEmpty()) {
+            _notice.value = Loc.t("world.busy")
+            return false
+        }
+        if (_states.value[id]?.isActive == true || preparing.contains(id)) {
+            _notice.value = Loc.t("world.stopFirst")
+            return false
+        }
+        if (_profiles.value.none { it.id == id }) return false
+        return true
+    }
+
+    private fun setWorldStatus(id: String, text: String) {
+        _worldStatus.update { current -> current + (id to text) }
+    }
+
+    /** 从 zip 里定位 level.dat，把它所在目录作为存档根解压到 [dest]。 */
+    private fun extractZipWorld(zipFile: File, dest: File) {
+        ZipFile(zipFile).use { zip ->
+            val entries = zip.entries().toList().filter { !it.isDirectory }
+            val normalized = entries.map { it to it.name.replace('\\', '/') }
+            val levelEntry = normalized
+                .filter { (_, name) -> name == "level.dat" || name.endsWith("/level.dat") }
+                .minByOrNull { (_, name) -> name.length }
+                ?.second
+                ?: error(Loc.t("world.noLevelDat"))
+            val rootPrefix = levelEntry.removeSuffix("level.dat")
+            normalized.forEach { (entry, name) ->
+                if (!name.startsWith(rootPrefix)) return@forEach
+                val relative = name.removePrefix(rootPrefix)
+                if (relative.isBlank()) return@forEach
+                if (relative.split('/').any { it.isEmpty() || it == "." || it == ".." }) return@forEach
+                val out = File(dest, relative)
+                if (!out.canonicalPath.startsWith(dest.canonicalPath + File.separator)) return@forEach
+                out.parentFile?.mkdirs()
+                zip.getInputStream(entry).use { input ->
+                    out.outputStream().use { output -> input.copyTo(output, 128 * 1024) }
+                }
+            }
+        }
+    }
+
+    /** 把系统文件夹树递归复制到 [dest]。 */
+    private fun copyDocumentTree(treeUri: Uri, dest: File) {
+        val resolver = appContext.contentResolver
+        val rootId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull()
+            ?: error("无法读取所选文件夹")
+        val rootDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+        copyDocument(resolver, treeUri, rootDocUri, dest)
+    }
+
+    private fun copyDocument(resolver: ContentResolver, treeUri: Uri, docUri: Uri, dest: File) {
+        val docId = DocumentsContract.getDocumentId(docUri)
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+        )
+        val cursor = resolver.query(childrenUri, projection, null, null, null)
+            ?: error("无法读取文件夹内容")
+        cursor.use {
+            while (it.moveToNext()) {
+                val childId = it.getString(0) ?: continue
+                val name = it.getString(1) ?: continue
+                val mime = it.getString(2)
+                val safeName = name.replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_").ifBlank { "file" }
+                val childUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    val sub = File(dest, safeName).apply { mkdirs() }
+                    copyDocument(resolver, treeUri, childUri, sub)
+                } else {
+                    resolver.openInputStream(childUri)?.use { input ->
+                        File(dest, safeName).outputStream().use { output ->
+                            input.copyTo(output, 128 * 1024)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * 导入收尾：如果解压出来的是单层目录（例如选了包含 world/ 的父目录），下钻到含 level.dat 的那层；
+     * 然后把现有存档改名为 `<level>.bak` 备份，再把新存档换上去。
+     */
+    private fun finishWorldImport(id: String, tempRoot: File) {
+        var root = tempRoot
+        if (!File(root, "level.dat").isFile) {
+            val candidate = root.listFiles()
+                ?.filter { it.isDirectory && it.name != "__MACOSX" }
+                ?.firstOrNull { File(it, "level.dat").isFile }
+                ?: error(Loc.t("world.noLevelDat"))
+            root = candidate
+        }
+        val levelDat = File(root, "level.dat")
+        require(levelDat.isFile && levelDat.length() > 0) { Loc.t("world.noLevelDat") }
+
+        val target = worldDir(id)
+        val backup = File(target.parentFile, "${target.name}.bak")
+        if (target.exists()) {
+            backup.deleteRecursively()
+            if (!target.renameTo(backup)) {
+                target.copyRecursively(backup, overwrite = true)
+                target.deleteRecursively()
+            }
+        }
+        if (!root.renameTo(target)) {
+            root.copyRecursively(target, overwrite = true)
+            root.deleteRecursively()
+        }
+        setWorldStatus(id, "")
+    }
 
     fun defaultMemoryMb(): Int {
         val activity = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager

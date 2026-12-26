@@ -15,8 +15,8 @@ android {
         // for apps targeting API 29+. The Pumpkin engine is downloaded at runtime and launched
         // from there, so this app is meant to be sideloaded rather than published on Play.
         targetSdk = 28
-        versionCode = 23
-        versionName = "0.11.1"
+        versionCode = 24
+        versionName = "0.12.0"
     }
 
     buildTypes {
@@ -34,6 +34,8 @@ android {
 
     buildFeatures {
         compose = true
+        aidl = true
+        buildConfig = true
     }
 
     lint {
@@ -60,4 +62,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
+    // Shizuku：通过 ADB 权限执行 shell 命令（静默安装、保活加固、端口检查）
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
 }

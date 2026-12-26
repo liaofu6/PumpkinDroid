@@ -9,6 +9,18 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.12.0 — 2026-12-26
+
+**Added**
+
+- World card on every server page: import your own save as a `.zip` or folder (locates `level.dat` anywhere inside, rejects unsafe paths), export the current save as a zip, shows the world size. The old world is kept as `<level>.bak` after an import; stop the server first.
+- Shizuku integration: Settings now has a **Shizuku boost** card showing install/running/authorization state with one-tap authorize; silent APK install via `pm install -r`; keep-alive hardening (battery whitelist, background appops, active standby bucket); automatic keep-alive when a server starts. Falls back to the normal system installer when unavailable.
+- Port check before starting a server (plain `ServerSocket` probe, works without Shizuku) warns when another app already listens on the port.
+
+**Known notes**
+
+- On some Xiaomi/Redmi HyperOS devices Shizuku's UserService fails to start with an upstream NullPointerException in `LoadedApk` (Shizuku issue #2871/#2800). On those devices silent install and keep-alive hardening are unavailable; the app shows the reason and falls back cleanly.
+
 ### 0.11.1 — 2026-12-26
 
 **Fixed**
@@ -190,6 +202,18 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.12.0 — 2026-12-26
+
+**新增**
+
+- 每台服务器的「存档」卡片：支持导入自己的存档（zip 或文件夹，自动定位其中的 `level.dat`，拦截越界路径）、导出当前存档为 zip，并显示存档大小。导入前需停止服务器，原存档会自动备份为 `<关卡名>.bak`。
+- 接入 Shizuku：设置页新增「Shizuku 增强」卡片，显示安装/运行/授权状态并一键授权；支持静默安装更新（`pm install -r`）、保活加固（电池优化白名单、后台 appops、待机桶 active），启动服务器时自动加固。不可用时自动回退系统安装器。
+- 启动服务器前会探测端口是否被其他应用占用（普通 `ServerSocket` 探测，不依赖 Shizuku 也能用）。
+
+**已知说明**
+
+- 部分小米/红米 HyperOS 机型上 Shizuku 的 UserService 会因 `LoadedApk` 空指针启动失败（Shizuku 上游 issue #2871/#2800）；这些机型上静默安装与保活加固不可用，App 会给出原因并正常降级。
 
 ### 0.11.1 — 2026-12-26
 

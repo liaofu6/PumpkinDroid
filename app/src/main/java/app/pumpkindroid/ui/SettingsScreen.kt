@@ -58,6 +58,7 @@ import app.pumpkindroid.data.Lang
 import app.pumpkindroid.data.Loc
 import app.pumpkindroid.data.SourceMode
 import app.pumpkindroid.data.ThemeMode
+import app.pumpkindroid.shizuku.ShizukuState
 import app.pumpkindroid.update.UpdateState
 
 @Composable
@@ -85,6 +86,11 @@ fun SettingsScreen(
     onCustomPrefix: (String) -> Unit,
     onThreads: (Int) -> Unit,
     onOpenDownloader: () -> Unit,
+    shizuku: ShizukuState,
+    onShizukuRefresh: () -> Unit,
+    onShizukuOpen: () -> Unit,
+    onShizukuRequest: () -> Unit,
+    onShizukuKeepAlive: () -> Unit,
 ) {
     val context = LocalContext.current
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -272,6 +278,17 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        // Shizuku 增强
+        item {
+            ShizukuCard(
+                state = shizuku,
+                onRefresh = onShizukuRefresh,
+                onOpen = onShizukuOpen,
+                onRequest = onShizukuRequest,
+                onKeepAlive = onShizukuKeepAlive,
+            )
         }
 
         // 下载设置：链接下载入口、线程数与 GitHub 加速前缀
@@ -658,6 +675,66 @@ private fun PrefixDialog(
             TextButton(onClick = onDismiss) { Text(Loc.t("action.cancel")) }
         },
     )
+}
+
+@Composable
+private fun ShizukuCard(
+    state: ShizukuState,
+    onRefresh: () -> Unit,
+    onOpen: () -> Unit,
+    onRequest: () -> Unit,
+    onKeepAlive: () -> Unit,
+) {
+    SectionCard {
+        Text(
+            Loc.t("shizuku.title"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            Loc.t("shizuku.hint"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(10.dp))
+        val statusText = when {
+            !state.installed -> Loc.t("shizuku.stateNotInstalled")
+            !state.running -> Loc.t("shizuku.stateNotRunning")
+            !state.granted -> Loc.t("shizuku.stateNotGranted")
+            state.isRoot -> Loc.t("shizuku.stateRoot")
+            else -> Loc.t("shizuku.stateShell")
+        }
+        val ready = state.running && state.granted
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                statusText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (ready) RunningGreen else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onRefresh) { Text(Loc.t("shizuku.refresh")) }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            when {
+                !state.installed -> Button(onClick = onOpen) { Text(Loc.t("shizuku.get")) }
+                !state.running -> Button(onClick = onOpen) { Text(Loc.t("shizuku.open")) }
+                !state.granted -> Button(onClick = onRequest) { Text(Loc.t("shizuku.authorize")) }
+                else -> {
+                    Button(onClick = onKeepAlive) { Text(Loc.t("shizuku.keepAlive")) }
+                    OutlinedButton(onClick = onOpen) { Text(Loc.t("shizuku.open")) }
+                }
+            }
+        }
+        state.message?.let { message ->
+            Spacer(Modifier.height(8.dp))
+            Text(
+                message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+    }
 }
 
 @Composable
