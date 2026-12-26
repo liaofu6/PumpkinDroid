@@ -1,5 +1,8 @@
 package app.pumpkindroid.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -46,6 +49,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,10 +74,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.pumpkindroid.data.EngineKind
 import app.pumpkindroid.data.Loc
+import app.pumpkindroid.data.ModLoader
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.engine.InstalledEngine
 import app.pumpkindroid.engine.JavaState
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -84,12 +90,16 @@ fun ServerDetailScreen(
     engineLabel: String,
     engines: List<InstalledEngine>,
     javaState: JavaState,
+    mods: List<File>,
     host: String?,
     onBack: () -> Unit,
     onStart: () -> Unit,
     onStop: () -> Unit,
     onRestart: () -> Unit,
     onCommand: (String) -> Unit,
+    onImportMods: (List<Uri>) -> Unit,
+    onToggleMod: (File) -> Unit,
+    onDeleteMod: (File) -> Unit,
     onDelete: () -> Unit,
     onSave: (ServerProfile) -> Unit,
 ) {
@@ -219,6 +229,16 @@ fun ServerDetailScreen(
             }
 
             item {
+                ModsCard(
+                    profile = profile,
+                    mods = mods,
+                    onImport = onImportMods,
+                    onToggle = onToggleMod,
+                    onDelete = onDeleteMod,
+                )
+            }
+
+            item {
                 SectionCard {
                     Text(
                         Loc.t("detail.params"),
@@ -230,6 +250,14 @@ fun ServerDetailScreen(
                         Loc.t("detail.engineRow"),
                         if (profile.engineKind == EngineKind.Java) Loc.t("engine.vanillaChip")
                         else "Pumpkin (Rust)",
+                    )
+                    KeyValueRow(
+                        Loc.t("detail.loaderRow"),
+                        if (profile.engineKind == EngineKind.Java) {
+                            if (profile.modLoader == ModLoader.Fabric) "Fabric" else Loc.t("loader.vanilla")
+                        } else {
+                            "—"
+                        },
                     )
                     KeyValueRow(Loc.t("detail.port"), "${profile.port}")
                     KeyValueRow(Loc.t("detail.maxPlayers"), "${profile.maxPlayers}")
@@ -411,6 +439,97 @@ private val QUICK_COMMANDS = listOf(
 )
 
 @Composable
+private fun ModsCard(
+    profile: ServerProfile,
+    mods: List<File>,
+    onImport: (List<Uri>) -> Unit,
+    onToggle: (File) -> Unit,
+    onDelete: (File) -> Unit,
+) {
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) onImport(uris)
+    }
+
+    SectionCard {
+        Text(
+            Loc.t("mods.title"),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            Loc.t("mods.hint"),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val fabric = profile.engineKind == EngineKind.Java && profile.modLoader == ModLoader.Fabric
+        if (!fabric) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                if (profile.engineKind == EngineKind.Java) Loc.t("mods.vanillaWarn")
+                else Loc.t("mods.pumpkinWarn"),
+                style = MaterialTheme.typography.bodySmall,
+                color = WarnAmber,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = {
+            picker.launch(arrayOf("application/java-archive", "application/octet-stream", "*/*"))
+        }) { Text(Loc.t("mods.import")) }
+
+        if (mods.isEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                Loc.t("mods.empty"),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            Spacer(Modifier.height(6.dp))
+            mods.forEach { file ->
+                val disabled = file.name.endsWith(".disabled")
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            file.name.removeSuffix(".disabled"),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            color = if (disabled) MaterialTheme.colorScheme.onSurfaceVariant
+                            else MaterialTheme.colorScheme.onSurface,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            buildString {
+                                append(formatSize(file.length()))
+                                if (disabled) append(" · ").append(Loc.t("mods.disabled"))
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = !disabled, onCheckedChange = { onToggle(file) })
+                    IconButton(onClick = { onDelete(file) }) {
+                        Icon(
+                            Icons.Rounded.Delete,
+                            contentDescription = Loc.t("action.delete"),
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun EditServerDialog(
     profile: ServerProfile,
     engines: List<InstalledEngine>,
@@ -429,6 +548,7 @@ private fun EditServerDialog(
     var autoRestart by rememberSaveable(profile.id) { mutableStateOf(profile.autoRestart) }
     var engineId by rememberSaveable(profile.id) { mutableStateOf(profile.engineId) }
     var kind by rememberSaveable(profile.id) { mutableStateOf(profile.engineKind) }
+    var loader by rememberSaveable(profile.id) { mutableStateOf(profile.modLoader) }
     var jarId by rememberSaveable(profile.id) { mutableStateOf(profile.javaJar) }
 
     val portValue = port.toIntOrNull()
@@ -520,6 +640,32 @@ private fun EditServerDialog(
                         onClick = { kind = EngineKind.Java },
                         label = { Text(Loc.t("engine.vanillaChip")) },
                     )
+                }
+                if (kind == EngineKind.Java) {
+                    Text(
+                        Loc.t("field.loader"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = loader == ModLoader.Vanilla,
+                            onClick = { loader = ModLoader.Vanilla },
+                            label = { Text(Loc.t("loader.vanilla")) },
+                        )
+                        FilterChip(
+                            selected = loader == ModLoader.Fabric,
+                            onClick = { loader = ModLoader.Fabric },
+                            label = { Text("Fabric") },
+                        )
+                    }
+                    if (loader == ModLoader.Fabric) {
+                        Text(
+                            Loc.t("field.fabricHint"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
                 when (kind) {
                     EngineKind.Pumpkin -> {
@@ -625,6 +771,7 @@ private fun EditServerDialog(
                             autoRestart = autoRestart,
                             engineId = engineId,
                             engineKind = kind,
+                            modLoader = loader,
                             javaJar = jarId,
                         )
                     )

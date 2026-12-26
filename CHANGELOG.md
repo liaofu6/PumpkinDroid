@@ -9,6 +9,14 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.11.0 — 2026-12-23
+
+**Added**
+
+- Fabric support for Java servers: pick Fabric as the loader when creating or editing a server, and the official Fabric installer runs on first start (with a BMCLAPI mirror for China) to set up the loader and libraries.
+- Mods card on every server page: import `.jar` mods from the system file picker, toggle them on/off (renames to `.disabled`), or delete them. Files live in that server's `mods` folder.
+- Warnings when a server uses the vanilla loader or the Pumpkin engine, where Java mods cannot load.
+
 ### 0.10.0 — 2026-12-23
 
 **Added**
@@ -173,6 +181,14 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.11.0 — 2026-12-23
+
+**新增**
+
+- Java 服务端支持 Fabric：创建或编辑服务器时把加载器选为 Fabric，首次启动会自动运行官方安装器（国内走 BMCLAPI 镜像），装好加载器和依赖库。
+- 每台服务器的「模组」卡片：从系统文件选择器导入 `.jar` 模组、开关启用/禁用（改名为 `.disabled`）、删除。文件放在该服务器的 mods 目录。
+- 原版加载器或 Pumpkin 引擎下会提示模组无法生效。
 
 ### 0.10.0 — 2026-12-23
 

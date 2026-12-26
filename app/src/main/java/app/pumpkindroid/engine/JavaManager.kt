@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -316,6 +317,107 @@ class JavaManager(context: Context, private val sources: SourceSettings) {
         _state.update { it.copy(jreReady = false, jreProgress = 0f, jreStatus = "") }
     }
 
+    /**
+     * 在指定服务器目录里安装 Fabric 服务端：下载官方安装器并执行
+     * `server -mcversion <game> -downloadMinecraft -dir <dir>`，生成 fabric-server-launch.jar
+     * 与 libraries 依赖。已经装过就直接复用。
+     */
+    suspend fun ensureFabricServer(
+        gameVersion: String,
+        serverDir: File,
+        onLine: (String) -> Unit,
+    ): File = withContext(Dispatchers.IO) {
+        serverDir.mkdirs()
+        val launchJar = File(serverDir, "fabric-server-launch.jar")
+        if (launchJar.isFile && File(serverDir, "libraries").isDirectory) {
+            return@withContext launchJar
+        }
+
+        val installerVersion = resolveInstallerVersion()
+        val installerJar = File(cacheRoot, "fabric-installer-$installerVersion.jar")
+        if (!installerJar.isFile || installerJar.length() < 100_000) {
+            var lastError: Exception? = null
+            for (base in MAVEN_BASES) {
+                try {
+                    val url = "$base/net/fabricmc/fabric-installer/$installerVersion/" +
+                        "fabric-installer-$installerVersion.jar"
+                    MultiDownload.download(
+                        url = url,
+                        target = installerJar,
+                        threads = sources.threads.value.coerceAtLeast(2),
+                        onProgress = { },
+                    )
+                    if (installerJar.length() > 100_000) {
+                        lastError = null
+                        break
+                    }
+                } catch (e: Exception) {
+                    lastError = e
+                    installerJar.delete()
+                }
+            }
+            if (lastError != null) throw lastError
+        }
+
+        onLine(Loc.t("msg.fabricInstaller", installerVersion))
+        val command = listOf(
+            javaBin.absolutePath,
+            "-jar", installerJar.absolutePath,
+            "server",
+            "-mcversion", gameVersion,
+            "-downloadMinecraft",
+            "-dir", serverDir.absolutePath,
+        )
+        val code = runJavaStreaming(command, serverDir, onLine)
+        if (code != 0 || !launchJar.isFile) {
+            error(Loc.t("msg.fabricInstallCode", code))
+        }
+        launchJar
+    }
+
+    /** 从 Fabric 官方或 BMCLAPI 镜像读取最新稳定安装器版本。 */
+    private fun resolveInstallerVersion(): String {
+        for (url in INSTALLER_META) {
+            val version = runCatching {
+                val array = org.json.JSONArray(readText(url))
+                (0 until array.length())
+                    .map { array.getJSONObject(it) }
+                    .firstOrNull { it.optBoolean("stable", true) }
+                    ?.optString("version")
+                    ?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+            if (!version.isNullOrBlank()) return version
+        }
+        return "1.0.1"
+    }
+
+    /** 运行 Java 并把输出逐行转给控制台，安装器下载依赖时会打印进度。 */
+    private fun runJavaStreaming(command: List<String>, workDir: File, onLine: (String) -> Unit): Int {
+        val builder = ProcessBuilder(command)
+            .directory(workDir)
+            .redirectErrorStream(true)
+        builder.environment().putAll(javaEnvironment(workDir))
+        val process = try {
+            builder.start()
+        } catch (e: Exception) {
+            val linker = listOf("/system/bin/linker64", "/system/bin/linker")
+                .firstOrNull { File(it).exists() } ?: throw e
+            val fallback = ProcessBuilder(listOf(linker) + command)
+                .directory(workDir)
+                .redirectErrorStream(true)
+            fallback.environment().putAll(javaEnvironment(workDir))
+            fallback.start()
+        }
+        process.inputStream.bufferedReader().use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                val clean = line.trim()
+                if (clean.isNotEmpty()) onLine(clean.take(300))
+            }
+        }
+        return process.waitFor()
+    }
+
     fun downloadJar(version: VanillaVersion) {
         if (version.id in _state.value.installedJars.map { it.id }) return
         if (_state.value.downloadingJar != null) return
@@ -559,5 +661,16 @@ class JavaManager(context: Context, private val sources: SourceSettings) {
 
         const val KEY_VARIANT = "jre_variant"
         const val KEY_MIRROR = "jre_mirror"
+
+        /** Fabric 安装器元数据，官方优先，国内走 BMCLAPI 镜像。 */
+        val INSTALLER_META = listOf(
+            "https://meta.fabricmc.net/v2/versions/installer",
+            "https://bmclapi2.bangbang93.com/fabric-meta/v2/versions/installer",
+        )
+
+        val MAVEN_BASES = listOf(
+            "https://maven.fabricmc.net",
+            "https://bmclapi2.bangbang93.com/maven",
+        )
     }
 }

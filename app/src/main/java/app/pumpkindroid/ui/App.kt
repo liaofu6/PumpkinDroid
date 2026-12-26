@@ -69,6 +69,7 @@ import app.pumpkindroid.PumpkinApp
 import app.pumpkindroid.data.EngineKind
 import app.pumpkindroid.data.Lang
 import app.pumpkindroid.data.Loc
+import app.pumpkindroid.data.ModLoader
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.data.Status
@@ -86,6 +87,7 @@ fun App() {
     val profiles by app.servers.profiles.collectAsStateWithLifecycle()
     val states by app.servers.states.collectAsStateWithLifecycle()
     val logs by app.servers.logs.collectAsStateWithLifecycle()
+    val mods by app.servers.mods.collectAsStateWithLifecycle()
     val notice by app.servers.notice.collectAsStateWithLifecycle()
     val engineState by app.engine.state.collectAsStateWithLifecycle()
     val javaState by app.java.state.collectAsStateWithLifecycle()
@@ -213,8 +215,10 @@ fun App() {
                     logs = logs[opened.id].orEmpty(),
                     engines = engineState.installed,
                     javaState = javaState,
+                    mods = mods[opened.id].orEmpty(),
                     engineLabel = if (opened.engineKind == EngineKind.Java) {
-                        "原版 ${opened.javaJar ?: "未选择"}"
+                        val loader = if (opened.modLoader == ModLoader.Fabric) "Fabric " else "原版 "
+                        "$loader${opened.javaJar ?: "未选择"}"
                     } else {
                         engineState.installed.firstOrNull { it.id == opened.engineId }?.label ?: "未安装"
                     },
@@ -224,6 +228,9 @@ fun App() {
                     onStop = { app.servers.stop(opened.id) },
                     onRestart = { app.servers.restart(opened.id) },
                     onCommand = { app.servers.sendCommand(opened.id, it) },
+                    onImportMods = { uris -> app.servers.importMods(opened.id, uris) },
+                    onToggleMod = { file -> app.servers.toggleMod(opened.id, file) },
+                    onDeleteMod = { file -> app.servers.deleteMod(opened.id, file) },
                     onDelete = { pendingDelete = opened },
                     onSave = { updated -> app.servers.update(updated) },
                 )
@@ -297,7 +304,7 @@ fun App() {
             engines = engineState.installed,
             javaState = javaState,
             onDismiss = { showCreate = false },
-            onCreate = { name, port, players, motd, memory, viewDistance, onlineMode, engineId, kind, jar ->
+            onCreate = { name, port, players, motd, memory, viewDistance, onlineMode, engineId, kind, loader, jar ->
                 showCreate = false
                 val profile = app.servers.create(
                     name = name,
@@ -309,6 +316,7 @@ fun App() {
                     onlineMode = onlineMode,
                     engineId = engineId,
                     engineKind = kind,
+                    modLoader = loader,
                     javaJar = jar,
                 )
                 openedId = profile.id
@@ -345,7 +353,7 @@ private fun CreateServerDialog(
     engines: List<InstalledEngine>,
     javaState: JavaState,
     onDismiss: () -> Unit,
-    onCreate: (String, Int, Int, String, Int, Int, Boolean, String?, EngineKind, String?) -> Unit,
+    onCreate: (String, Int, Int, String, Int, Int, Boolean, String?, EngineKind, ModLoader, String?) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("我的世界") }
     var port by rememberSaveable { mutableStateOf("25565") }
@@ -356,6 +364,7 @@ private fun CreateServerDialog(
     var onlineMode by rememberSaveable { mutableStateOf(true) }
     var engineId by rememberSaveable { mutableStateOf(engines.firstOrNull()?.id) }
     var kind by rememberSaveable { mutableStateOf(EngineKind.Pumpkin) }
+    var loader by rememberSaveable { mutableStateOf(ModLoader.Vanilla) }
     var jarId by rememberSaveable { mutableStateOf(javaState.installedJars.firstOrNull()?.id) }
 
     val portValue = port.toIntOrNull()
@@ -462,6 +471,33 @@ private fun CreateServerDialog(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
+                if (kind == EngineKind.Java) {
+                    Text(
+                        Loc.t("field.loader"),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = loader == ModLoader.Vanilla,
+                            onClick = { loader = ModLoader.Vanilla },
+                            label = { Text(Loc.t("loader.vanilla")) },
+                        )
+                        FilterChip(
+                            selected = loader == ModLoader.Fabric,
+                            onClick = { loader = ModLoader.Fabric },
+                            label = { Text("Fabric") },
+                        )
+                    }
+                    if (loader == ModLoader.Fabric) {
+                        Text(
+                            Loc.t("field.fabricHint"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
                 when (kind) {
                     EngineKind.Pumpkin -> {
                         if (engines.isEmpty()) {
@@ -557,6 +593,7 @@ private fun CreateServerDialog(
                         onlineMode,
                         engineId,
                         kind,
+                        loader,
                         jarId,
                     )
                 },

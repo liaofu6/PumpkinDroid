@@ -3,6 +3,9 @@ package app.pumpkindroid.data
 /** Which server implementation a profile runs. */
 enum class EngineKind { Pumpkin, Java }
 
+/** Java 服务端的加载器：原版或 Fabric。 */
+enum class ModLoader { Vanilla, Fabric }
+
 /** A saved server profile. Everything the engine needs is derived from this. */
 data class ServerProfile(
     val id: String,
@@ -17,6 +20,7 @@ data class ServerProfile(
     var autoRestart: Boolean = true,
     var engineId: String? = null,
     var engineKind: EngineKind = EngineKind.Pumpkin,
+    var modLoader: ModLoader = ModLoader.Vanilla,
     /** File name of the downloaded Java server jar, stored in the shared jar directory. */
     var javaJar: String? = null,
     val createdAt: Long = System.currentTimeMillis(),

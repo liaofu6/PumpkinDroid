@@ -1,6 +1,6 @@
 # PumpkinDroid
 
-![version](https://img.shields.io/badge/version-0.10.0-orange)
+![version](https://img.shields.io/badge/version-0.11.0-orange)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B%20arm64-green)
 ![ui](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
 ![license](https://img.shields.io/badge/license-source--available-lightgrey)
@@ -29,6 +29,7 @@ Run a Minecraft server on an Android phone — no root, no PC, no paid hosting. 
   - Pumpkin (Rust): fetches the latest stable Android build from GitHub Releases. Light on memory.
   - Java vanilla: installs an Android OpenJDK (21 or 25) and downloads `server.jar` from Mojang's manifest. Still being adapted — see Known issues.
 - **Server management**: create, start, stop, restart, delete, edit settings anytime. Several servers can run at the same time as long as their ports differ.
+- **Fabric & mods**: pick Fabric as the Java loader and the official installer runs on first start; the Mods card imports `.jar` mods, toggles them on/off and deletes them.
 - **Monitoring dashboard**: fleet totals for active servers, players, memory against device RAM and average CPU, plus a per-server panel with segmented memory/CPU/slot gauges, uptime and a 24-sample memory trend.
 - **Console**: live logs, command input, quick commands (`list`, `save-all`, `whitelist`, …).
 - **Live status**: player count, version, memory usage, uptime, pinged every 3 seconds.
@@ -58,6 +59,7 @@ Requirements: Android 8.0 (API 26) or newer, **arm64** device (Pumpkin only ship
 - **Java vanilla server is still experimental**: it may fail to start, and behaviour differs between devices. Switching the runtime to Java 25 under **Engine** often helps with newer server versions. A failure report is shown after installation; use **Copy diagnostics** on the Engine tab when filing an issue.
 - Pumpkin only supports arm64 devices.
 - Several servers can run at once when ports differ; they share the device's memory and CPU, so an overload may be killed by the system.
+- Fabric servers download about 100 MB of libraries on first start; mods must match that Minecraft version.
 - The app targets API 28 on purpose: Android 10+ forbids executing files from an app's private directory, and both the Java runtime and the Pumpkin binary run from there. That is why the app is distributed as a sideload APK, not through app stores.
 
 ### Build from source
@@ -148,6 +150,7 @@ No license specified yet. Please credit the author and link back to this reposit
   - Pumpkin（Rust）：从 GitHub Releases 获取最新稳定版 Android 构建，轻量、省内存
   - Java 原版：自动安装 OpenJDK 21 或 25，从 Mojang 官方清单下载 server.jar（仍在适配中）
 - **服务器管理**：创建、启动、停止、重启、删除，参数随时编辑；端口不冲突时可以同时运行多个服务器
+- **Fabric 与模组**：Java 服务端可以把加载器切到 Fabric，首次启动自动运行官方安装器；服务器页的「模组」卡片可导入 `.jar`、启用/禁用和删除
 - **监控仪表盘**：顶部显示运行数、在线玩家、内存/机身内存、平均 CPU；每台服务器一张面板，带分段式的内存、CPU、玩家刻度、运行时长和 24 次采样的内存趋势
 - **控制台**：实时日志、命令输入、快捷命令（list / save-all / whitelist 等）
 - **运行状态**：在线人数、版本、内存占用、运行时长，3 秒一次状态 ping
@@ -175,6 +178,7 @@ No license specified yet. Please credit the author and link back to this reposit
 - **Java 原版服务端仍在适配中**：可能启动失败，不同机型表现不一致。较新的服务端版本建议在「引擎」页把运行时切到 Java 25 再试。安装失败的原因会显示在界面上，可在「引擎」页点「复制诊断信息」后反馈。
 - Pumpkin 引擎只支持 arm64 设备。
 - 端口不冲突时可以同时运行多个服务器；它们共享机身内存和 CPU，负担过重会被系统回收。
+- Fabric 服务端首次启动要下载约 100 MB 依赖库；模组必须和该服务器的 Minecraft 版本匹配。
 - `targetSdk` 故意保持为 28：Android 10+ 禁止从应用私有目录执行文件，而 Java 运行时和 Pumpkin 引擎都需要从那里启动。因此本项目只做侧载分发，不上架应用商店。
 
 ### 从源码构建

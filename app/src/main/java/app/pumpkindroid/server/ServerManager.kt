@@ -2,8 +2,10 @@ package app.pumpkindroid.server
 
 import android.app.ActivityManager
 import android.content.Context
+import android.net.Uri
 import app.pumpkindroid.data.EngineKind
 import app.pumpkindroid.data.Loc
+import app.pumpkindroid.data.ModLoader
 import app.pumpkindroid.data.RuntimeState
 import app.pumpkindroid.data.ServerProfile
 import app.pumpkindroid.service.ServerService
@@ -51,8 +53,18 @@ class ServerManager(
     private val _notice = MutableStateFlow<String?>(null)
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
+    /** 每个服务器 mods 目录里的 jar，启用中的和 .disabled 的都会列出来。 */
+    private val _mods = MutableStateFlow<Map<String, List<File>>>(emptyMap())
+    val mods: StateFlow<Map<String, List<File>>> = _mods.asStateFlow()
+
     private val runtimes = HashMap<String, ServerRuntime>()
     private val crashHistory = HashMap<String, ArrayDeque<Long>>()
+    /** 正在准备（例如安装 Fabric）的服务器，停止或删除时可以取消。 */
+    private val preparing = mutableSetOf<String>()
+
+    init {
+        _profiles.value.forEach { refreshMods(it.id) }
+    }
 
     fun clearNotice() {
         _notice.value = null
@@ -68,6 +80,7 @@ class ServerManager(
         onlineMode: Boolean = true,
         engineId: String? = null,
         engineKind: EngineKind = EngineKind.Pumpkin,
+        modLoader: ModLoader = ModLoader.Vanilla,
         javaJar: String? = null,
     ): ServerProfile {
         val profile = ServerProfile(
@@ -81,12 +94,14 @@ class ServerManager(
             onlineMode = onlineMode,
             engineId = engineId ?: engine.state.value.installed.firstOrNull()?.id,
             engineKind = engineKind,
+            modLoader = modLoader,
             javaJar = javaJar,
         )
         _profiles.update { it + profile }
         saveProfiles()
         serverDir(profile.id).mkdirs()
         _states.update { it + (profile.id to RuntimeState()) }
+        refreshMods(profile.id)
         return profile
     }
 
@@ -101,17 +116,107 @@ class ServerManager(
     }
 
     fun delete(id: String) {
+        preparing.remove(id)
         val runtime = runtimes.remove(id)
         runtime?.stop()
         _profiles.update { list -> list.filterNot { it.id == id } }
         _states.update { it - id }
         _logs.update { it - id }
+        _mods.update { it - id }
         saveProfiles()
         scope.launch {
             delay(1500)
             serverDir(id).deleteRecursively()
             refreshService()
         }
+    }
+
+    // ---- 模组管理 ----
+
+    fun modsFor(id: String): List<File> = _mods.value[id].orEmpty()
+
+    /** 把系统文件选择器给的 jar 复制进服务器的 mods 目录。 */
+    fun importMods(id: String, uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        scope.launch {
+            val dir = modsDir(id).apply { mkdirs() }
+            var added = 0
+            uris.forEach { uri ->
+                runCatching {
+                    val raw = resolveFileName(uri) ?: "mod-${System.currentTimeMillis()}.jar"
+                    val target = uniqueFile(dir, sanitizeFileName(raw))
+                    appContext.contentResolver.openInputStream(uri)?.use { input ->
+                        target.outputStream().use { output -> input.copyTo(output, 128 * 1024) }
+                    }
+                    added++
+                }
+            }
+            refreshMods(id)
+            _notice.value = Loc.t("mods.imported", added)
+        }
+    }
+
+    /** 改名加/去 .disabled 后缀来启用或禁用模组。 */
+    fun toggleMod(id: String, file: File) {
+        val renamed = if (file.name.endsWith(".disabled")) {
+            File(file.parentFile, file.name.removeSuffix(".disabled"))
+        } else {
+            File(file.parentFile, "${file.name}.disabled")
+        }
+        if (!file.renameTo(renamed)) {
+            _notice.value = Loc.t("mods.importFailed", file.name)
+        }
+        refreshMods(id)
+    }
+
+    fun deleteMod(id: String, file: File) {
+        file.delete()
+        refreshMods(id)
+    }
+
+    private fun modsDir(id: String): File = File(serverDir(id), "mods")
+
+    private fun refreshMods(id: String) {
+        val list = modsDir(id)
+            .listFiles { file ->
+                file.isFile && (file.name.endsWith(".jar") || file.name.endsWith(".jar.disabled"))
+            }
+            ?.sortedBy { it.name.lowercase() }
+            .orEmpty()
+        _mods.update { it + (id to list) }
+    }
+
+    private fun resolveFileName(uri: Uri): String? {
+        var name: String? = null
+        runCatching {
+            appContext.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) name = cursor.getString(0)
+            }
+        }
+        return name ?: uri.lastPathSegment
+    }
+
+    private fun sanitizeFileName(name: String): String =
+        name.replace(Regex("[\\\\/:*?\"<>|\\r\\n]"), "_").take(100).ifBlank { "mod.jar" }
+
+    private fun uniqueFile(dir: File, name: String): File {
+        var candidate = File(dir, name)
+        if (!candidate.exists()) return candidate
+        val dot = name.lastIndexOf('.')
+        val base = if (dot > 0) name.substring(0, dot) else name
+        val ext = if (dot > 0) name.substring(dot) else ""
+        var index = 1
+        while (candidate.exists()) {
+            candidate = File(dir, "$base ($index)$ext")
+            index++
+        }
+        return candidate
     }
 
     fun start(id: String) {
@@ -137,7 +242,8 @@ class ServerManager(
             _notice.value = Loc.t("msg.memoryTotal", planned, totalMb)
         }
 
-        val launchSpec = when (profile.engineKind) {
+        val dir = serverDir(profile.id).apply { mkdirs() }
+        when (profile.engineKind) {
             EngineKind.Pumpkin -> {
                 if (!engine.supported) {
                     _notice.value = Loc.t("msg.onlyArm64")
@@ -148,7 +254,7 @@ class ServerManager(
                     _notice.value = Loc.t("msg.needEngine")
                     return
                 }
-                LaunchSpec.Pumpkin(installed.file)
+                launchRuntime(profile, LaunchSpec.Pumpkin(installed.file))
             }
             EngineKind.Java -> {
                 if (!javaManager.isJreReady() || !javaManager.javaBin.isFile) {
@@ -160,11 +266,57 @@ class ServerManager(
                     _notice.value = Loc.t("msg.needJar")
                     return
                 }
-                LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar, javaManager.libraryPath())
+                if (profile.modLoader == ModLoader.Fabric) {
+                    startFabric(profile, dir)
+                } else {
+                    launchRuntime(
+                        profile,
+                        LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, jar, javaManager.libraryPath()),
+                    )
+                }
             }
         }
+    }
 
-        val dir = serverDir(profile.id).apply { mkdirs() }
+    /** Fabric 首次启动前要先跑官方安装器，把加载器和依赖库下载到服务器目录。 */
+    private fun startFabric(profile: ServerProfile, dir: File) {
+        val id = profile.id
+        preparing += id
+        _states.update { it + (id to RuntimeState(status = app.pumpkindroid.data.Status.Starting, startedAt = System.currentTimeMillis())) }
+        _logs.update { it + (id to emptyList()) }
+        appendLog(id, Loc.t("msg.fabricInstalling"))
+        refreshService()
+        scope.launch {
+            try {
+                javaManager.ensureFabricServer(profile.javaJar ?: "1.21.1", dir) { line ->
+                    appendLog(id, line)
+                }
+            } catch (e: Exception) {
+                if (preparing.remove(id)) {
+                    appendLog(id, Loc.t("msg.fabricFailed", e.message ?: ""))
+                    _states.update {
+                        it + (id to RuntimeState(
+                            status = app.pumpkindroid.data.Status.Crashed,
+                            error = e.message,
+                        ))
+                    }
+                    refreshService()
+                }
+                return@launch
+            }
+            if (!preparing.remove(id)) return@launch
+            if (_profiles.value.none { it.id == id }) return@launch
+            val launchJar = File(dir, "fabric-server-launch.jar")
+            launchRuntime(
+                profile,
+                LaunchSpec.Java(javaManager.javaHome, javaManager.javaBin, launchJar, javaManager.libraryPath()),
+            )
+        }
+    }
+
+    private fun launchRuntime(profile: ServerProfile, launchSpec: LaunchSpec) {
+        val id = profile.id
+        val dir = serverDir(id).apply { mkdirs() }
         val runtime = ServerRuntime(
             context = appContext,
             profile = profile,
@@ -172,9 +324,9 @@ class ServerManager(
             dir = dir,
             scope = scope,
             onState = { state ->
-                _states.update { it + (profile.id to state) }
+                _states.update { it + (id to state) }
             },
-            onLog = { line -> appendLog(profile.id, line) },
+            onLog = { line -> appendLog(id, line) },
             onExit = { crashed -> handleExit(profile, crashed) },
         )
         runtimes[id] = runtime
@@ -185,6 +337,12 @@ class ServerManager(
     }
 
     fun stop(id: String) {
+        if (preparing.remove(id)) {
+            _states.update { it + (id to RuntimeState()) }
+            appendLog(id, Loc.t("msg.stopped"))
+            refreshService()
+            return
+        }
         runtimes[id]?.stop()
     }
 
@@ -272,6 +430,7 @@ class ServerManager(
                     .put("autoRestart", profile.autoRestart)
                     .put("engineId", profile.engineId)
                     .put("engineKind", profile.engineKind.name)
+                    .put("modLoader", profile.modLoader.name)
                     .put("javaJar", profile.javaJar)
                     .put("createdAt", profile.createdAt)
             )
@@ -299,6 +458,9 @@ class ServerManager(
                 engineKind = runCatching {
                     EngineKind.valueOf(json.optString("engineKind", EngineKind.Pumpkin.name))
                 }.getOrDefault(EngineKind.Pumpkin),
+                modLoader = runCatching {
+                    ModLoader.valueOf(json.optString("modLoader", ModLoader.Vanilla.name))
+                }.getOrDefault(ModLoader.Vanilla),
                 javaJar = json.optString("javaJar").takeIf { it.isNotBlank() },
                 createdAt = json.optLong("createdAt", System.currentTimeMillis()),
             )
