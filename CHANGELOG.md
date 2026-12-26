@@ -9,6 +9,15 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.11.1 — 2026-12-26
+
+**Fixed**
+
+- Update downloads failed with "下载不完整（0/16166099 字节）" when mirror sources did not support HTTP Range. The fallback now never discards downloaded progress: non-resumable sources stream to a temporary file, and the final file is only replaced once complete.
+- Chunked downloads now cap each part to its requested byte range, verify `Content-Range` starts, detect HTML error pages returned by mirrors, and fall back to a single connection if chunking fails.
+- Source failures are listed per host in the error message so it is clear which mirrors rejected or stalled the download.
+- Stricter size verification for single-connection downloads; incomplete transfers are reported instead of being saved silently.
+
 ### 0.11.0 — 2026-12-23
 
 **Added**
@@ -181,6 +190,15 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.11.1 — 2026-12-26
+
+**修复**
+
+- 修复镜像不支持 HTTP Range 时更新下载报「下载不完整（0/16166099 字节）」的问题：兜底下载不再清空已有进度，不支持续传的源会先下到临时文件，完整后才替换。
+- 分段下载现在会把每段读取限制在请求的字节范围内，校验 `Content-Range` 起点，识别镜像返回的 HTML 错误页，分段失败时自动退回单连接。
+- 失败时按源列出原因（域名 + 错误信息），能看出是哪个镜像拒绝或卡住了。
+- 单连接下载也增加了严格的大小校验，下不完整会报错而不是悄悄保存。
 
 ### 0.11.0 — 2026-12-23
 

@@ -1,6 +1,6 @@
 # PumpkinDroid
 
-![version](https://img.shields.io/badge/version-0.11.0-orange)
+![version](https://img.shields.io/badge/version-0.11.1-orange)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B%20arm64-green)
 ![ui](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
 ![license](https://img.shields.io/badge/license-source--available-lightgrey)
@@ -47,7 +47,7 @@ Run a Minecraft server on an Android phone — no root, no PC, no paid hosting. 
    If GitHub is slow or blocked, open the mirror of the release page:
    `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/latest`
    or point the mirror at the APK directly, e.g.
-   `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/download/v0.10.0/PumpkinDroid-0.10.0-debug.apk`
+   `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/download/v0.11.1/PumpkinDroid-0.11.1-debug.apk`
 2. Allow installing from unknown sources, then install.
 3. Open the app → **Engine** tab to download an engine → **Server** tab to create and start a server.
 4. Future releases can be installed from **Settings → Software update**.
@@ -166,7 +166,7 @@ No license specified yet. Please credit the author and link back to this reposit
 
 1. 到 [Releases](https://github.com/liaofu6/PumpkinDroid/releases/latest) 下载最新的 `PumpkinDroid-x.y.z-debug.apk`
    GitHub 访问困难时，可以打开镜像后的 Release 页面：`https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/latest`
-   或用镜像直链下载，例如 `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/download/v0.10.0/PumpkinDroid-0.10.0-debug.apk`
+   或用镜像直链下载，例如 `https://gh-proxy.com/https://github.com/liaofu6/PumpkinDroid/releases/download/v0.11.1/PumpkinDroid-0.11.1-debug.apk`
 2. 允许「安装未知来源应用」后安装
 3. 打开应用 →「引擎」页下载引擎 →「服务器」页新建并启动
 4. 之后有新版本时，「设置 → 软件更新」里可以直接下载安装
