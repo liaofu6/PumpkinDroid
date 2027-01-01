@@ -1,5 +1,6 @@
 package app.pumpkindroid.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,8 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -35,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -86,12 +87,25 @@ fun ServersDashboard(
         item {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    HazardStrip(
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.width(46.dp).height(8.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "// PD-01 TERMINAL",
+                        style = LabelStyle,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
                             text = "PumpkinDroid",
                             style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp,
+                            fontWeight = FontWeight.Black,
+                            letterSpacing = 1.sp,
                         )
                         Text(
                             text = Loc.t("dash.subtitle"),
@@ -150,7 +164,7 @@ fun ServersDashboard(
         if (updateVersion != null) {
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CutCornerShape(topStart = 0.dp, topEnd = 12.dp, bottomEnd = 0.dp, bottomStart = 12.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.85f),
                     ),
@@ -164,7 +178,10 @@ fun ServersDashboard(
                         Spacer(Modifier.height(4.dp))
                         Text(Loc.t("servers.updateBody"), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = onGoUpdate) { Text(Loc.t("servers.goUpdate")) }
+                        Button(
+                            onClick = onGoUpdate,
+                            shape = CutCornerShape(topStart = 0.dp, topEnd = 8.dp, bottomEnd = 0.dp, bottomStart = 8.dp),
+                        ) { Text(Loc.t("servers.goUpdate")) }
                     }
                 }
             }
@@ -173,7 +190,7 @@ fun ServersDashboard(
         if (engineState.installed.isEmpty()) {
             item {
                 Card(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = CutCornerShape(topStart = 0.dp, topEnd = 12.dp, bottomEnd = 0.dp, bottomStart = 12.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.9f),
                     ),
@@ -187,7 +204,10 @@ fun ServersDashboard(
                         Spacer(Modifier.height(4.dp))
                         Text(Loc.t("servers.needEngineBody"), style = MaterialTheme.typography.bodySmall)
                         Spacer(Modifier.height(10.dp))
-                        Button(onClick = onGoEngine) { Text(Loc.t("servers.goEngine")) }
+                        Button(
+                            onClick = onGoEngine,
+                            shape = CutCornerShape(topStart = 0.dp, topEnd = 8.dp, bottomEnd = 0.dp, bottomStart = 8.dp),
+                        ) { Text(Loc.t("servers.goEngine")) }
                     }
                 }
             }
@@ -208,7 +228,10 @@ fun ServersDashboard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(12.dp))
-                    FilledTonalButton(onClick = onCreate) {
+                    FilledTonalButton(
+                        onClick = onCreate,
+                        shape = CutCornerShape(topStart = 0.dp, topEnd = 8.dp, bottomEnd = 0.dp, bottomStart = 8.dp),
+                    ) {
                         Icon(Icons.Rounded.Add, contentDescription = null)
                         Spacer(Modifier.width(8.dp))
                         Text(Loc.t("servers.new"))
@@ -217,12 +240,23 @@ fun ServersDashboard(
             }
         } else {
             item {
-                Text(
-                    Loc.t("dash.fleet"),
-                    style = LabelStyle,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
                     modifier = Modifier.padding(start = 2.dp),
-                )
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        Modifier
+                            .width(3.dp)
+                            .height(11.dp)
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Text(
+                        Loc.t("dash.fleet"),
+                        style = LabelStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
             items(profiles, key = { it.id }) { profile ->
                 ServerPanel(
@@ -242,18 +276,19 @@ fun ServersDashboard(
 @Composable
 private fun RunningBadge(running: Int, total: Int) {
     val accent = MaterialTheme.colorScheme.primary
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 7.dp, bottomEnd = 0.dp, bottomStart = 7.dp)
     Row(
         Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(accent.copy(alpha = 0.10f))
-            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .clip(shape)
+            .background(accent.copy(alpha = 0.12f))
+            .border(1.dp, accent.copy(alpha = 0.55f), shape)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier
                 .size(6.dp)
-                .clip(CircleShape)
+                .clip(CutCornerShape(topEnd = 2.dp, bottomStart = 2.dp))
                 .background(if (running > 0) RunningGreen else MaterialTheme.colorScheme.outline)
         )
         Spacer(Modifier.width(6.dp))
@@ -273,18 +308,28 @@ private fun StatTile(
     modifier: Modifier = Modifier,
 ) {
     val accent = MaterialTheme.colorScheme.primary
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 10.dp, bottomEnd = 0.dp, bottomStart = 10.dp)
     Column(
         modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.32f))
+            .clip(shape)
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f))
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                RoundedCornerShape(12.dp),
+                MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
+                shape,
             )
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(label, style = LabelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .width(8.dp)
+                    .height(2.dp)
+                    .background(accent)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(label, style = LabelStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             value,
@@ -313,16 +358,20 @@ private fun ServerPanel(
 ) {
     val active = state.isActive
     val accent = MaterialTheme.colorScheme.primary
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 16.dp, bottomEnd = 0.dp, bottomStart = 16.dp)
+    val buttonShape = CutCornerShape(topStart = 0.dp, topEnd = 7.dp, bottomEnd = 0.dp, bottomStart = 7.dp)
     Column(
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.30f))
+            .background(
+                if (active) accent.copy(alpha = 0.07f)
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.34f)
+            )
             .border(
                 width = 1.dp,
-                color = if (active) accent.copy(alpha = 0.5f)
-                else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
+                color = if (active) accent.copy(alpha = 0.75f)
+                else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f),
                 shape = shape,
             )
             .clickable(onClick = onOpen)
@@ -347,6 +396,7 @@ private fun ServerPanel(
             if (active) {
                 OutlinedButton(
                     onClick = onStop,
+                    shape = buttonShape,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Icon(Icons.Rounded.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -356,6 +406,7 @@ private fun ServerPanel(
             } else {
                 FilledTonalButton(
                     onClick = onStart,
+                    shape = buttonShape,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -487,7 +538,7 @@ private fun SegmentBar(
                 Modifier
                     .weight(1f)
                     .height(4.dp)
-                    .clip(RoundedCornerShape(1.dp))
+                    .clip(CutCornerShape(topEnd = 1.dp, bottomStart = 1.dp))
                     .background(
                         if (index < filled) color
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)
@@ -517,9 +568,9 @@ private fun MemoryTrend(history: List<Int>, limitMb: Int, color: Color) {
                 Modifier
                     .weight(1f)
                     .height((20.dp * ratio).coerceAtLeast(1.dp))
-                    .clip(RoundedCornerShape(1.dp))
+                    .clip(CutCornerShape(topEnd = 1.dp, bottomStart = 1.dp))
                     .background(
-                        if (value > 0) color.copy(alpha = 0.45f)
+                        if (value > 0) color.copy(alpha = 0.5f)
                         else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
                     )
             )
@@ -530,18 +581,39 @@ private fun MemoryTrend(history: List<Int>, limitMb: Int, color: Color) {
 @Composable
 private fun StatusLed(status: Status) {
     val color = statusColor(status)
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 4.dp, bottomEnd = 0.dp, bottomStart = 4.dp)
     Box(
         Modifier
-            .size(12.dp)
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.22f)),
+            .size(14.dp)
+            .clip(shape)
+            .background(color.copy(alpha = 0.22f))
+            .border(1.dp, color.copy(alpha = 0.65f), shape),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
                 .size(6.dp)
-                .clip(CircleShape)
+                .clip(CutCornerShape(topEnd = 2.dp, bottomStart = 2.dp))
                 .background(color)
         )
+    }
+}
+
+/** 斜向警示条：工业 HUD 的小标签，纯线条绘制。 */
+@Composable
+private fun HazardStrip(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val stroke = 2.5.dp.toPx()
+        val step = 8.dp.toPx()
+        var x = -size.height
+        while (x < size.width) {
+            drawLine(
+                color = color,
+                start = Offset(x, size.height),
+                end = Offset(x + size.height, 0f),
+                strokeWidth = stroke,
+            )
+            x += step
+        }
     }
 }

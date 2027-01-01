@@ -19,8 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,6 +44,9 @@ fun AppBackground(
     dark: Boolean,
 ) {
     Box(Modifier.fillMaxSize().background(fallback)) {
+        if (imageUri == null && videoUri == null) {
+            EndfieldPattern(accent, dark)
+        }
         if (glass && imageUri == null && videoUri == null) {
             GlassBlobs(accent, dark)
         }
@@ -54,6 +59,44 @@ fun AppBackground(
                 Modifier
                     .fillMaxSize()
                     .background(fallback.copy(alpha = scrimAlpha.coerceIn(0f, 0.95f)))
+            )
+        }
+    }
+}
+
+/** 终末地式工业底纹：细网格 + 大圆环 + 角落斜纹，纯线条不抢内容。 */
+@Composable
+private fun EndfieldPattern(accent: Color, dark: Boolean) {
+    Canvas(Modifier.fillMaxSize()) {
+        val grid = if (dark) Color.White.copy(alpha = 0.045f) else Color(0xFF1A1C1E).copy(alpha = 0.06f)
+        val step = 28.dp.toPx()
+        var x = 0f
+        while (x < size.width) {
+            drawLine(grid, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            x += step
+        }
+        var y = 0f
+        while (y < size.height) {
+            drawLine(grid, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+            y += step
+        }
+        val ring = accent.copy(alpha = if (dark) 0.18f else 0.22f)
+        val c1 = Offset(size.width * 0.94f, size.height * 0.06f)
+        drawCircle(ring, radius = size.width * 0.44f, center = c1, style = Stroke(1.5.dp.toPx()))
+        drawCircle(ring.copy(alpha = ring.alpha * 0.55f), radius = size.width * 0.30f, center = c1, style = Stroke(1.dp.toPx()))
+        val c2 = Offset(size.width * 0.04f, size.height * 0.92f)
+        drawCircle(ring, radius = size.width * 0.26f, center = c2, style = Stroke(1.2.dp.toPx()))
+        // 右下角斜向警示条
+        val stripe = accent.copy(alpha = if (dark) 0.35f else 0.4f)
+        val baseX = size.width - 74.dp.toPx()
+        val baseY = size.height - 22.dp.toPx()
+        for (i in 0..5) {
+            val dx = baseX + i * 12.dp.toPx()
+            drawLine(
+                stripe,
+                Offset(dx, baseY + 12.dp.toPx()),
+                Offset(dx + 12.dp.toPx(), baseY),
+                strokeWidth = 3.dp.toPx(),
             )
         }
     }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -36,10 +37,12 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -145,51 +148,69 @@ fun App() {
                 snackbarHost = { SnackbarHost(snackbar) },
                 bottomBar = {
                     if (openedId == null && !showDownloader) {
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface.copy(
-                                alpha = when {
-                                    appearance.glass -> 0.62f
-                                    appearance.hasBackdrop -> 0.92f
-                                    else -> 1f
-                                }
-                            ),
-                        ) {
-                    NavigationBarItem(
-                        selected = tab == 0,
-                        onClick = { tab = 0 },
-                        icon = { Icon(Icons.Rounded.Dns, contentDescription = null) },
-                        label = { Text(Loc.t("tab.servers")) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == 1,
-                        onClick = { tab = 1 },
-                        icon = { Icon(Icons.Rounded.Memory, contentDescription = null) },
-                        label = { Text(Loc.t("tab.engine")) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == 2,
-                        onClick = { tab = 2 },
-                        icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-                        label = { Text(Loc.t("tab.device")) },
-                    )
-                    NavigationBarItem(
-                        selected = tab == 3,
-                        onClick = { tab = 3 },
-                        icon = { Icon(Icons.Rounded.Palette, contentDescription = null) },
-                        label = { Text(Loc.t("tab.settings")) },
-                    )
-                }
-            }
-        },
-        floatingActionButton = {
-            if (openedId == null && !showDownloader && tab == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = { showCreate = true },
-                    icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
-                    text = { Text(Loc.t("servers.new")) },
-                )
-            }
-        },
+                        Column {
+                            HorizontalDivider(
+                                thickness = 1.dp,
+                                color = MaterialTheme.colorScheme.outline.copy(alpha = 0.45f),
+                            )
+                            NavigationBar(
+                                containerColor = MaterialTheme.colorScheme.surface.copy(
+                                    alpha = when {
+                                        appearance.glass -> 0.62f
+                                        appearance.hasBackdrop -> 0.92f
+                                        else -> 1f
+                                    }
+                                ),
+                            ) {
+                                val itemColors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                NavigationBarItem(
+                                    selected = tab == 0,
+                                    onClick = { tab = 0 },
+                                    colors = itemColors,
+                                    icon = { Icon(Icons.Rounded.Dns, contentDescription = null) },
+                                    label = { Text(Loc.t("tab.servers")) },
+                                )
+                                NavigationBarItem(
+                                    selected = tab == 1,
+                                    onClick = { tab = 1 },
+                                    colors = itemColors,
+                                    icon = { Icon(Icons.Rounded.Memory, contentDescription = null) },
+                                    label = { Text(Loc.t("tab.engine")) },
+                                )
+                                NavigationBarItem(
+                                    selected = tab == 2,
+                                    onClick = { tab = 2 },
+                                    colors = itemColors,
+                                    icon = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
+                                    label = { Text(Loc.t("tab.device")) },
+                                )
+                                NavigationBarItem(
+                                    selected = tab == 3,
+                                    onClick = { tab = 3 },
+                                    colors = itemColors,
+                                    icon = { Icon(Icons.Rounded.Palette, contentDescription = null) },
+                                    label = { Text(Loc.t("tab.settings")) },
+                                )
+                            }
+                        }
+                    }
+                },
+                floatingActionButton = {
+                    if (openedId == null && !showDownloader && tab == 0) {
+                        ExtendedFloatingActionButton(
+                            onClick = { showCreate = true },
+                            shape = CutCornerShape(topStart = 0.dp, topEnd = 12.dp, bottomEnd = 0.dp, bottomStart = 12.dp),
+                            icon = { Icon(Icons.Rounded.Add, contentDescription = null) },
+                            text = { Text(Loc.t("servers.new")) },
+                        )
+                    }
+                },
     ) { padding ->
         Box(
             Modifier

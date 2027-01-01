@@ -11,10 +11,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -68,7 +72,7 @@ fun StatusDot(status: Status) {
         Modifier
             .size(9.dp)
             .alpha(alpha)
-            .clip(CircleShape)
+            .clip(CutCornerShape(topEnd = 3.dp, bottomStart = 3.dp))
             .background(statusColor(status))
     )
 }
@@ -80,7 +84,12 @@ fun SectionCard(
 ) {
     val backdrop = LocalBackdrop.current
     val glass = LocalGlass.current
-    val shape = RoundedCornerShape(if (glass) 22.dp else 18.dp)
+    val shape = CutCornerShape(
+        topStart = 0.dp,
+        topEnd = if (glass) 20.dp else 13.dp,
+        bottomEnd = 0.dp,
+        bottomStart = if (glass) 20.dp else 13.dp,
+    )
     val containerAlpha = when {
         glass -> 0.55f
         backdrop -> 0.90f
@@ -89,27 +98,35 @@ fun SectionCard(
     Card(
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (glass) {
-                    Modifier.border(
-                        width = 1.dp,
-                        color = MaterialTheme.colorScheme.surface.luminance().let { tone ->
-                            // 亮色玻璃用高光白边，深色玻璃用低亮度描边，避免糊成一片
-                            if (tone > 0.55f) Color.White.copy(alpha = 0.75f)
-                            else Color.White.copy(alpha = 0.16f)
-                        },
-                        shape = shape,
-                    )
+            .border(
+                width = 1.dp,
+                color = if (glass) {
+                    if (MaterialTheme.colorScheme.surface.luminance() > 0.55f) {
+                        Color.White.copy(alpha = 0.75f)
+                    } else {
+                        Color.White.copy(alpha = 0.16f)
+                    }
                 } else {
-                    Modifier
-                }
+                    MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)
+                },
+                shape = shape,
             ),
         shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surface.copy(alpha = containerAlpha)
         ),
     ) {
-        Column(Modifier.padding(16.dp)) { content() }
+        Column(Modifier.padding(16.dp)) {
+            // 终末地式小黄条：每张卡片左上角的技术标识
+            Box(
+                Modifier
+                    .width(22.dp)
+                    .height(2.dp)
+                    .background(MaterialTheme.colorScheme.primary)
+            )
+            Spacer(Modifier.height(8.dp))
+            content()
+        }
     }
 }
 

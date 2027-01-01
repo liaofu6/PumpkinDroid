@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -577,14 +578,17 @@ fun SettingsScreen(
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(14.dp))
+                        .background(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            CutCornerShape(topStart = 0.dp, topEnd = 11.dp, bottomEnd = 0.dp, bottomStart = 11.dp),
+                        )
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         Modifier
                             .size(36.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(CutCornerShape(topStart = 0.dp, topEnd = 8.dp, bottomEnd = 0.dp, bottomStart = 8.dp))
                             .background(MaterialTheme.colorScheme.primary)
                     )
                     Spacer(Modifier.width(12.dp))
@@ -744,7 +748,7 @@ private fun CustomBackgroundRow(
     onClick: () -> Unit,
     onClear: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 11.dp, bottomEnd = 0.dp, bottomStart = 11.dp)
     Row(
         Modifier
             .fillMaxWidth()
@@ -752,7 +756,7 @@ private fun CustomBackgroundRow(
             .clip(shape)
             .background(MaterialTheme.colorScheme.surfaceVariant)
             .border(
-                if (selected) 3.dp else 1.dp,
+                if (selected) 2.dp else 1.dp,
                 if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
                 shape,
             )
@@ -763,9 +767,9 @@ private fun CustomBackgroundRow(
         Box(
             Modifier
                 .size(24.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(CutCornerShape(topStart = 0.dp, topEnd = 6.dp, bottomEnd = 0.dp, bottomStart = 6.dp))
                 .background(swatch)
-                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
+                .border(1.dp, MaterialTheme.colorScheme.outline, CutCornerShape(topStart = 0.dp, topEnd = 6.dp, bottomEnd = 0.dp, bottomStart = 6.dp))
         )
         Spacer(Modifier.width(10.dp))
         Text(
@@ -813,9 +817,9 @@ private fun CustomBackgroundDialog(
                     Modifier
                         .fillMaxWidth()
                         .height(64.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(CutCornerShape(topStart = 0.dp, topEnd = 11.dp, bottomEnd = 0.dp, bottomStart = 11.dp))
                         .background(color)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(14.dp))
+                        .border(1.dp, MaterialTheme.colorScheme.outline, CutCornerShape(topStart = 0.dp, topEnd = 11.dp, bottomEnd = 0.dp, bottomStart = 11.dp))
                 )
                 Spacer(Modifier.height(14.dp))
                 ChannelSlider(Loc.t("settings.red"), red) {
@@ -888,7 +892,7 @@ private fun AccentSwatch(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 10.dp, bottomEnd = 0.dp, bottomStart = 10.dp)
     Column(
         modifier = modifier.clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -934,7 +938,7 @@ private fun BackgroundSwatch(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = CutCornerShape(topStart = 0.dp, topEnd = 11.dp, bottomEnd = 0.dp, bottomStart = 11.dp)
     Column(modifier.clickable(onClick = onClick)) {
         Row(
             Modifier
@@ -943,7 +947,7 @@ private fun BackgroundSwatch(
                 .clip(shape)
                 .background(preset.lightBackground)
                 .border(
-                    if (selected) 3.dp else 1.dp,
+                    if (selected) 2.dp else 1.dp,
                     if (selected) MaterialTheme.colorScheme.primary else preset.lightVariant,
                     shape,
                 )
@@ -960,9 +964,9 @@ private fun BackgroundSwatch(
             Box(
                 Modifier
                     .size(18.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(CutCornerShape(topStart = 0.dp, topEnd = 5.dp, bottomEnd = 0.dp, bottomStart = 5.dp))
                     .background(preset.darkBackground)
-                    .border(1.dp, preset.darkVariant, RoundedCornerShape(6.dp))
+                    .border(1.dp, preset.darkVariant, CutCornerShape(topStart = 0.dp, topEnd = 5.dp, bottomEnd = 0.dp, bottomStart = 5.dp))
             )
             if (selected) {
                 Spacer(Modifier.width(6.dp))

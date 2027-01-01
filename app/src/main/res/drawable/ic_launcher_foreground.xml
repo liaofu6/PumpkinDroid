@@ -4,27 +4,64 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- body -->
+    <!-- 终末地工业风：细网格底纹 -->
+    <path
+        android:strokeColor="#0DFFFFFF"
+        android:strokeWidth="0.8"
+        android:fillColor="#00000000"
+        android:pathData="M12,0 L12,108 M30,0 L30,108 M48,0 L48,108 M66,0 L66,108 M84,0 L84,108 M102,0 L102,108 M0,12 L108,12 M0,30 L108,30 M0,48 L108,48 M0,66 L108,66 M0,84 L108,84 M0,102 L108,102" />
+    <!-- 机箱主体：对角切角 -->
+    <path
+        android:fillColor="#EDEAE0"
+        android:strokeColor="#0C0E10"
+        android:strokeWidth="2"
+        android:pathData="M30,25 L68,25 L78,35 L78,82 L42,82 L30,70 Z" />
+    <!-- 信号黄顶盖 -->
+    <path
+        android:fillColor="#F2C230"
+        android:pathData="M30,25 L68,25 L78,35 L78,40 L30,40 Z" />
+    <!-- 三层服务器刀片 -->
+    <path
+        android:fillColor="#14171A"
+        android:pathData="M36,44.5 L69,44.5 L71,46.5 L71,50.5 L36,50.5 Z" />
+    <path
+        android:fillColor="#14171A"
+        android:pathData="M36,53.5 L69,53.5 L71,55.5 L71,59.5 L36,59.5 Z" />
+    <path
+        android:fillColor="#14171A"
+        android:pathData="M36,62.5 L69,62.5 L71,64.5 L71,68.5 L36,68.5 Z" />
+    <!-- 面板散热条 -->
+    <path
+        android:fillColor="#4A5056"
+        android:pathData="M40,46.7 L53,46.7 L53,48.3 L40,48.3 Z" />
+    <path
+        android:fillColor="#4A5056"
+        android:pathData="M40,55.7 L53,55.7 L53,57.3 L40,57.3 Z" />
+    <path
+        android:fillColor="#4A5056"
+        android:pathData="M40,64.7 L53,64.7 L53,66.3 L40,66.3 Z" />
+    <!-- 状态灯：绿 / 黄 / 橙 -->
+    <path
+        android:fillColor="#6BE38B"
+        android:pathData="M64,46 L68,46 L68,49.2 L64,49.2 Z" />
+    <path
+        android:fillColor="#F2C230"
+        android:pathData="M64,55 L68,55 L68,58.2 L64,58.2 Z" />
     <path
         android:fillColor="#F97316"
-        android:pathData="M54,31 C39.6,31 29,41.4 29,56.5 C29,71.6 39.6,82 54,82 C68.4,82 79,71.6 79,56.5 C79,41.4 68.4,31 54,31 Z" />
-    <!-- ridges -->
+        android:pathData="M64,64 L68,64 L68,67.2 L64,67.2 Z" />
+    <!-- 深灰底座 -->
     <path
-        android:fillColor="#C2410C"
-        android:pathData="M54,31 C51.6,31 49.4,31.4 47.3,32.1 C50.4,44.9 50.4,67.8 47.3,80.9 C49.4,81.6 51.6,82 54,82 C56.4,82 58.6,81.6 60.7,80.9 C57.6,67.8 57.6,44.9 60.7,32.1 C58.6,31.4 56.4,31 54,31 Z" />
-    <!-- stem -->
+        android:fillColor="#23272B"
+        android:pathData="M30,70 L78,70 L78,82 L42,82 Z" />
+    <!-- 底部警示斜纹 -->
     <path
-        android:fillColor="#22C55E"
-        android:pathData="M52,31 L52,22 C52,20.3 53.3,19 55,19 C56.7,19 58,20.3 58,22 L58,33.6 C56.1,32.6 54.1,32 52,31 Z" />
-    <!-- eyes -->
+        android:fillColor="#F2C230"
+        android:pathData="M38,77 L43,72.5 L46,72.5 L41,77 Z" />
     <path
-        android:fillColor="#1C1410"
-        android:pathData="M45,52 L52,52 L48.5,59 Z" />
+        android:fillColor="#F2C230"
+        android:pathData="M45,77 L50,72.5 L53,72.5 L48,77 Z" />
     <path
-        android:fillColor="#1C1410"
-        android:pathData="M63,52 L56,52 L59.5,59 Z" />
-    <!-- mouth -->
-    <path
-        android:fillColor="#1C1410"
-        android:pathData="M42,66 L48,70 L54,66 L60,70 L66,66 L66,70 L60,74 L54,70 L48,74 L42,70 Z" />
+        android:fillColor="#F2C230"
+        android:pathData="M52,77 L57,72.5 L60,72.5 L55,77 Z" />
 </vector>

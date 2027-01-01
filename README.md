@@ -1,6 +1,6 @@
 # PumpkinDroid
 
-![version](https://img.shields.io/badge/version-0.12.0-orange)
+![version](https://img.shields.io/badge/version-0.12.1-orange)
 ![platform](https://img.shields.io/badge/platform-Android%208.0%2B%20arm64-green)
 ![ui](https://img.shields.io/badge/UI-Jetpack%20Compose-blue)
 ![license](https://img.shields.io/badge/license-source--available-lightgrey)

@@ -9,6 +9,13 @@ All dates use ISO 8601 (local build date).
 
 ## English
 
+### 0.12.1 — 2026-12-26
+
+**Changed**
+
+- UI restyle inspired by *Arknights: Endfield* (industrial sci-fi): flat graphite/warm-white palette with signal-yellow accent, cut-corner panels, thin grid ring pattern and hazard stripes in the backdrop, darker console panel, and a matching bottom navigation bar.
+- New launcher icon: dark graphite grid background with a cut-corner server rack, signal-yellow top cap, three blade bays with status LEDs and hazard-stripe base; notification icon updated to a matching monochrome server silhouette.
+
 ### 0.12.0 — 2026-12-26
 
 **Added**
@@ -202,6 +209,13 @@ All dates use ISO 8601 (local build date).
 ---
 
 ## 简体中文
+
+### 0.12.1 — 2026-12-26
+
+**变更**
+
+- 界面整体改为工业科幻风（参考明日方舟：终末地视觉语言）：石墨灰 / 终末白配色 + 信号黄点缀，切角卡片与按钮、背景细网格与警示斜纹、深色控制台，底部导航栏同步换装。
+- 全新应用图标：深石墨网格底 + 切角服务器机柜，信号黄顶盖、三层刀片与状态灯、底部警示斜纹；通知栏小图标同步改为单色机柜剪影。
 
 ### 0.12.0 — 2026-12-26
 

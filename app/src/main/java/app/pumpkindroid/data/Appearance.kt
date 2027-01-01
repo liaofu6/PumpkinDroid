@@ -17,8 +17,8 @@ data class AccentPreset(val id: String, val label: String, val color: Color)
 
 object Accents {
     val all = listOf(
+        AccentPreset("amber", "琥珀黄", Color(0xFFF2C230)),
         AccentPreset("orange", "南瓜橙", Color(0xFFF97316)),
-        AccentPreset("amber", "琥珀黄", Color(0xFFF59E0B)),
         AccentPreset("red", "番茄红", Color(0xFFEF4444)),
         AccentPreset("pink", "莓果粉", Color(0xFFEC4899)),
         AccentPreset("purple", "葡萄紫", Color(0xFFA855F7)),
@@ -46,9 +46,9 @@ data class BackgroundPreset(
 object Backgrounds {
     val all = listOf(
         BackgroundPreset(
-            "warm", "暖白",
-            Color(0xFFFFF8F2), Color(0xFFFFFCF9), Color(0xFFF2E5D9),
-            Color(0xFF12100E), Color(0xFF1A1714), Color(0xFF27211B),
+            "warm", "终末白",
+            Color(0xFFF1EFE8), Color(0xFFFAF9F4), Color(0xFFE5E2D8),
+            Color(0xFF121416), Color(0xFF191C1F), Color(0xFF23272B),
         ),
         BackgroundPreset(
             "white", "纯白",
